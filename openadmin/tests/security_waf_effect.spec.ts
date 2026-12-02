@@ -25,6 +25,18 @@ async function setWaf(page: Page, on: boolean) {
   await expect.poll(() => wafStatus(page), { timeout: 120_000 }).toBe(on ? 'yes' : 'no');
 }
 
+// the domain is added on the test user's account, which has a domain limit, so it's removed even when the test fails
+test.afterAll(async ({ browser }, testInfo) => {
+  test.setTimeout(240_000);
+  const ctx = await browser.newContext(testInfo.project.use as any);
+  const page = await ctx.newPage();
+  await page.goto('/domains');
+  const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
+  const r = await page.request.post('/domains/delete/toggle', { form: { csrf_token: csrf, domain_name: DOMAIN }, headers: { Referer: page.url() } }).catch(() => null);
+  if (!r || r.status() >= 400) console.warn(`could not remove ${DOMAIN} (status ${r?.status() ?? 'none'}), delete it by hand`);
+  await ctx.close();
+});
+
 const hit = async (page: Page, url: string) => (await page.request.get(url, { maxRedirects: 0, timeout: 15_000 }).catch(() => null))?.status() ?? 0;
 
 test('the WAF refuses attacks while on and lets them through while off', async ({ page, browser }, testInfo) => {

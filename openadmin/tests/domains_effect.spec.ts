@@ -57,7 +57,8 @@ test.afterAll(async ({ browser }, testInfo) => {
   test.setTimeout(240_000);
   const ctx = await browser.newContext(testInfo.project.use as any);
   const page = await ctx.newPage();
-  await toggle(page, 'delete', {}).catch(() => {});
+  // a silent failure here left the domain on the test user, who then hit the plan's domain limit
+  await toggle(page, 'delete', {}).catch(e => console.warn(`could not remove ${DOMAIN}, delete it by hand: ${e}`));
   await ctx.close();
 });
 
