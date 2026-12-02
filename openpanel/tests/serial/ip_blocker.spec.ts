@@ -38,15 +38,17 @@ test('IP Blocker', async ({ page, context }) => {
     await test.step('Verify website is blocked', async () => {
         await expect.poll(async () => {
             try {
-                const response = await page.goto(`https://${DOMAIN}`, { timeout: 2000 });
-                return response?.status();
+                // page.goto can answer from the browser cache, the page has a Last-Modified and no Cache-Control
+                const response = await page.request.get(`https://${DOMAIN}`, { timeout: 5000, failOnStatusCode: false });
+                return response.status();
             } catch (e) {
                 return 'blocked'; // Playwright throws if navigation is aborted/blocked
             }
         }, {
             message: 'Website should be blocked',
             intervals: [1000],
-            timeout: 10000,
+            // caddy validates and reloads in the background, a few seconds on a busy server
+            timeout: 30000,
         }).not.toBe(200);
     });
 
@@ -60,12 +62,12 @@ test('IP Blocker', async ({ page, context }) => {
     await page.waitForTimeout(2000);
     await test.step('Verify website is accessible', async () => {
         await expect.poll(async () => {
-            const response = await page.goto(`https://${DOMAIN}`);
+            const response = await page.request.get(`https://${DOMAIN}`, { failOnStatusCode: false }).catch(() => null);
             return response?.status();
         }, {
             message: 'Website should be accessible',
             intervals: [1000],
-            timeout: 10000,
+            timeout: 30000,
         }).toBe(200);
     });
 

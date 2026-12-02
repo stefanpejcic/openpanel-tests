@@ -444,10 +444,10 @@ async function editFile(page: any, fileName: string, newContent: string) {
     popup.locator('.monaco-editor .view-lines')
   ).toHaveText(newContent);
 
-  // the file manager reloads itself after a save, wait for that too or the next goto gets aborted
+  // the file manager refreshes its list after a save (ajax, or a full reload as fallback), wait for it or the next goto gets aborted
   await Promise.all([
     popup.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/file-manager/edit-file/') && r.ok()),
-    page.waitForEvent('load'),
+    page.waitForResponse(r => r.request().method() === 'GET' && new URL(r.url()).pathname.startsWith('/files')),
     popup.locator('#editorcontentvalue').click(),
   ]);
   await popup.close();

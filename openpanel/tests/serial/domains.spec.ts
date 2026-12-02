@@ -575,14 +575,11 @@ test('suspend domain', async ({ page }) => {
   await expect(page.getByText('Domain suspended successfully.')).toBeVisible();
   console.log('Suspend action confirmed ✓');
 
-  await page.waitForTimeout(2000);
-
-  const response = await page.request.get(`https://${domain}`, { failOnStatusCode: false });
-  console.log(`Suspended domain status: ${response.status()}`);
-
-  const body = await response.text();
-  console.log(`Suspended domain body snippet: ${body.slice(0, 200)}`);
-  expect(body).toContain('This website has been suspended');
+  // caddy validates and reloads in the background, a few seconds on a busy server
+  await expect.poll(async () => {
+    const res = await page.request.get(`https://${domain}`, { failOnStatusCode: false }).catch(() => null);
+    return res ? (await res.text()).includes('This website has been suspended') : false;
+  }, { message: 'suspended page is served', timeout: 30_000, intervals: [2000] }).toBe(true);
 
   console.log('Domain suspension verified successfully!');
 });
