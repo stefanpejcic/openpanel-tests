@@ -97,6 +97,10 @@ podman restart openpanel
 
 # CREATE USER FOR TESTS
 opencli user-add "$PANEL_USERNAME" "$PANEL_PASSWORD" "$PANEL_EMAIL" 'Developer plus'
+
+# UPDATE ALL CONTAINER IMAGES BEFORE TESTS
+opencli docker-update -y
+
 BASE_URL=$(opencli user-login testinguser | sed -E 's#(https?://[^/]+).*#\1#')
 
 # CHANGE A RECORD ON CLOUDFLARE TO THIS SERVER (its ip restricted!)
