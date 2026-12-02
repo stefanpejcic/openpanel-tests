@@ -352,8 +352,8 @@ test.describe('version change', () => {
 
       console.log(`php ${versionShort} is working`);
 
-      // ionCube never shipped a loader for php 8.0
-      if (versionShort === '8.0') return;
+      // ionCube never shipped a loader for php 8.0, and has none for 8.6 yet
+      if (versionShort === '8.0' || versionShort === '8.6') return;
 
       // ioncube loader is enabled
       await expect(page.getByRole('heading', { level: 2, name: 'ionCube Loader' })).toBeVisible();
