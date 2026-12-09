@@ -48,17 +48,31 @@ test('toggle dark mode', async ({ page }) => {
 
   await page.locator('#user-btn-info').click();
 
-  await expect(page.locator('#theme-toggle-dark-icon')).toBeVisible();
+  // three-way picker: light, dark, or split (dark sidebar, light content), same ids in the built-in and Modern themes
+  const modes = page.locator('#theme-modes');
+  await expect(modes).toBeVisible();
+  const html = page.locator('html');
 
-  await page.locator('#theme-toggle-dark-icon').click();
-  await expect(page.locator('#theme-toggle-light-icon')).toBeVisible();
-  await expect(page.locator('html')).toHaveClass(/dark/);
+  await modes.locator('[data-theme="dark"]').click();
+  await expect(modes.locator('[data-theme="dark"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(html).toHaveClass(/(^|\s)dark(\s|$)/);
 
-  await page.locator('#theme-toggle-light-icon').click();
-  await expect(page.locator('#theme-toggle-dark-icon')).toBeVisible();
-  await expect(page.locator('html')).not.toHaveClass(/dark/);
+  await modes.locator('[data-theme="split"]').click();
+  await expect(modes.locator('[data-theme="split"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/);
+  await expect(html).toHaveClass(/theme-split/);
 
-  console.log('Dark mode switch is working');
+  // split survives a reload
+  await page.reload();
+  await expect(html).toHaveClass(/theme-split/);
+
+  await page.locator('#user-btn-info').click();
+  await modes.locator('[data-theme="light"]').click();
+  await expect(modes.locator('[data-theme="light"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/);
+  await expect(html).not.toHaveClass(/theme-split/);
+
+  console.log('Theme picker is working');
 });
 
 // SEARCH
