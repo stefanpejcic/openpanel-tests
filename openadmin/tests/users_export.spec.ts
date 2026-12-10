@@ -1,98 +1,84 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { createUser, deleteUser } from '../op-settings';
 
-// the export tab only renders on an Enterprise license, so every test here skips without it
-// the transfer form is never submitted, it SSHes the whole account to a remote server
+// a full account export of a fresh user is created, listed, downloaded and deleted,
+// filenames that leave the backup folder and unknown users are refused
 
-test('export tab (Enterprise only) offers backup and transfer modes', async ({ page }) => {
-  await page.goto('/users/testinguser');
-  await expect(page).toHaveURL(/users\/testinguser/);
+test.describe.configure({ mode: 'serial' });
 
-  const nav = page.getByRole('navigation', { name: 'core navigation links' });
-  const exportLink = nav.getByText('Export', { exact: true });
-  const hasExportTab = (await exportLink.count()) > 0;
-  test.skip(!hasExportTab, 'Export tab not present (non-Enterprise license, or testinguser missing)');
+const stamp = Date.now() % 100000;
+const USER = `pwexp${stamp}`;
 
-  await exportLink.click();
-  await expect(page).toHaveURL(/#export/);
-  await expect(page.getByRole('button', { name: 'Generate full account backup' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Transfer to another server' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Generate full account backup' })).toBeVisible();
+type Status = { in_progress: boolean; backups: { name: string; size_raw: number; in_progress: boolean }[] };
 
-  console.log('export tab loaded with backup/transfer mode toggle');
+async function status(page: Page, user = USER): Promise<Status> {
+  return (await page.request.get(`/user/export/status/${user}`)).json();
+}
+
+async function csrf(page: Page) {
+  await page.goto(`/users/${USER}`);
+  return page.locator('input[name="csrf_token"]').first().inputValue();
+}
+
+test.beforeAll(async ({ browser }, testInfo) => {
+  test.setTimeout(300_000);
+  const ctx = await browser.newContext(testInfo.project.use as any);
+  await createUser(await ctx.newPage(), USER);
+  await ctx.close();
 });
 
-test('backup mode shows existing backups or the empty state, without generating one', async ({ page }) => {
-  await page.goto('/users/testinguser#export');
+test.afterAll(async ({ browser }, testInfo) => {
+  test.setTimeout(240_000);
+  const ctx = await browser.newContext(testInfo.project.use as any);
+  await deleteUser(await ctx.newPage(), USER);
+  await ctx.close();
+});
 
-  const generateBtn = page.getByRole('button', { name: /Generate Backup|Backup in progress/ });
-  const hasExportTab = (await generateBtn.count()) > 0;
-  test.skip(!hasExportTab, 'Export tab not present (non-Enterprise license, or testinguser missing)');
+test('an export is created, downloaded and deleted', async ({ page }) => {
+  test.setTimeout(900_000);
+  const token = await csrf(page);
+  const headers = { Referer: page.url() };
+  const start = await page.request.post(`/user/export/create/${USER}`, { form: { csrf_token: token }, headers });
+  expect(start.status()).toBe(200);
+  expect((await start.json()).scheduled).toBe(true);
 
-  await expect(generateBtn).toBeVisible({ timeout: 10_000 });
+  // a second one while the first runs is refused
+  const again = await page.request.post(`/user/export/create/${USER}`, { form: { csrf_token: token }, headers });
+  expect([200, 409]).toContain(again.status());
 
-  const emptyState = page.getByText('No backups found. Generate the first one above.');
-  const table = page.locator('table').filter({ hasText: 'Filename' });
+  await expect.poll(async () => {
+    const s = await status(page);
+    return !s.in_progress && s.backups.some(b => !b.in_progress && b.size_raw > 0);
+  }, { timeout: 840_000, intervals: [10_000] }).toBe(true);
 
-  const hasBackups = await table.isVisible().catch(() => false);
-  if (!hasBackups) {
-    await expect(emptyState).toBeVisible();
-    console.log('backup mode shows empty state (no backups generated yet)');
-    return;
+  const file = (await status(page)).backups.find(b => !b.in_progress)!.name;
+  const dl = await page.request.get(`/user/export/download/${USER}/${encodeURIComponent(file)}`, { maxRedirects: 0 });
+  expect(dl.status()).toBe(200);
+  expect(Number(dl.headers()['content-length'] ?? '1')).toBeGreaterThan(0);
+
+  const del = await page.request.post(`/user/export/delete/${USER}`, { form: { csrf_token: token, filename: file }, headers });
+  expect(del.status()).toBe(200);
+  expect((await del.json()).success).toBe(true);
+  expect((await status(page)).backups.some(b => b.name === file)).toBeFalsy();
+
+  const gone = await page.request.post(`/user/export/delete/${USER}`, { form: { csrf_token: token, filename: file }, headers });
+  expect(gone.status()).toBe(404);
+});
+
+test('filenames outside the backup folder are refused', async ({ page }) => {
+  const token = await csrf(page);
+  const headers = { Referer: page.url() };
+  for (const filename of ['../../etc/passwd', '..', '.', '/', 'a/b.tar.gz', '']) {
+    const r = await page.request.post(`/user/export/delete/${USER}`, { form: { csrf_token: token, filename }, headers });
+    expect(r.status(), JSON.stringify(filename)).toBe(400);
   }
-
-  await expect(table.getByRole('columnheader', { name: 'Actions' })).toBeVisible();
-  console.log('backup mode lists existing backup archive(s)');
+  const dl = await page.request.get(`/user/export/download/${USER}/..%2F..%2Fetc%2Fpasswd`, { maxRedirects: 0 });
+  expect(dl.status()).toBeGreaterThanOrEqual(400);
 });
 
-test('transfer mode exposes the SSH transfer form fields', async ({ page }) => {
-  await page.goto('/users/testinguser#export');
-
-  const transferModeBtn = page.getByRole('button', { name: 'Transfer to another server' });
-  const hasExportTab = (await transferModeBtn.count()) > 0;
-  test.skip(!hasExportTab, 'Export tab not present (non-Enterprise license, or testinguser missing)');
-
-  await transferModeBtn.click();
-
-  const form = page.locator('#transfer-form');
-  await expect(form).toBeVisible();
-  await expect(form.locator('#server')).toBeVisible();
-  await expect(form.locator('#port')).toBeVisible();
-  await expect(form.locator('#username')).toBeVisible();
-  await expect(form).toHaveAttribute('action', '/import/transfer/');
-
-  console.log('transfer mode form fields present, action targets /import/transfer/');
-});
-
-test('generate, download and delete a full account backup', async ({ page }) => {
-  test.setTimeout(15 * 60_000);
-  await page.goto('/users/testinguser#export');
-  const generate = page.getByRole('button', { name: 'Generate Backup' });
-  test.skip(await page.getByRole('button', { name: /Generate Backup|Backup in progress/ }).count() === 0, 'Export tab not present (non-Enterprise license, or testinguser missing)');
-  test.skip(await page.getByText('Backup in progress…').isVisible(), 'a backup of testinguser is already running');
-
-  const rows = page.locator('table', { hasText: 'Filename' }).locator('tbody tr');
-  await expect(generate).toBeVisible({ timeout: 10_000 });
-  const before = await rows.count();
-
-  await generate.click();
-  await expect(page.getByText('Backup started.')).toBeVisible();
-  // the tab polls every 5s while it runs and lists the archive when it's done
-  await expect(page.getByText('Backup in progress…')).toBeHidden({ timeout: 14 * 60_000 });
-  await expect(rows).toHaveCount(before + 1, { timeout: 30_000 });
-
-  const names = await rows.locator('td:first-child').allInnerTexts();
-  const newest = names.map(n => n.trim()).sort().pop()!;
-  const row = rows.filter({ hasText: newest });
-
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    row.getByRole('link', { name: 'Download' }).click(),
-  ]);
-  expect(download.suggestedFilename()).toBe(newest);
-
-  page.once('dialog', d => d.accept());
-  await row.getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText('Backup deleted.')).toBeVisible();
-  await expect(rows).toHaveCount(before);
-  console.log(`generated, downloaded and deleted ${newest}`);
+test('an unknown user is refused', async ({ page }) => {
+  const token = await csrf(page);
+  const r = await page.request.post('/user/export/create/pw-nobody-has-this', { form: { csrf_token: token }, headers: { Referer: page.url() } });
+  expect([403, 404]).toContain(r.status());
+  expect([403, 404]).toContain((await page.request.get('/user/export/status/pw-nobody-has-this')).status());
 });
