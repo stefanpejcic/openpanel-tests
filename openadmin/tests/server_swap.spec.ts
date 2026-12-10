@@ -43,25 +43,19 @@ test('a size under 128 MB is refused before anything runs', async ({ page }) => 
   expect(posted).toBeFalsy();
 });
 
-test('applying the current size recreates the swap file', async ({ page }) => {
-  test.setTimeout(180_000);
+test('applying the current size changes nothing', async ({ page }) => {
   await page.goto('/server/swap');
-  // with swap in use the file can't be recreated safely mid-run
-  const used = await page.locator('tbody tr td:nth-child(4)').allInnerTexts();
-  test.skip(used.some(u => parseInt(u) > 0), 'swap is in use');
-  test.skip(used.length === 0, 'no swap file to recreate');
+  const input = page.locator('#swap_size_gb');
+  const managed = Number(await input.getAttribute('data-managed-mb'));
+  test.skip(!managed, 'no managed swap file');
 
-  const size = await page.locator('#swap_size_gb').inputValue();
-  page.once('dialog', d => d.accept());
+  // the field starts at the current size, applying it again is refused before anything is posted
+  const size = await input.inputValue();
+  expect(Math.round(parseFloat(size) * 1024)).toBe(managed);
+  let posted = false;
+  page.on('request', r => { if (r.url().includes('/server/swap/action/')) posted = true; });
   await page.getByRole('button', { name: 'Apply' }).click();
-  // the panel asks in its own dialog, not window.confirm
-  await page.locator('[role="alertdialog"] [data-act="ok"], [role="dialog"] [data-act="ok"]').click();
-  await expect(page.getByText(`Resizing swap to ${size} GB…`)).toBeVisible();
-
-  const done = page.waitForResponse(async r => r.url().endsWith('/server/swap/action-status') && (await r.json()).done, { timeout: 150_000 });
-  const status = await (await done).json();
-  expect(status.success, status.message).toBeTruthy();
-  await page.waitForLoadState('load');
-  await expect(page.locator('#swap_size_gb')).toHaveValue(size, { timeout: 15_000 });
-  console.log(`swap recreated at ${size} GB: ${status.message}`);
+  await expect(page.getByText(`Swap is already ${size} GB.`)).toBeVisible();
+  await expect(page.locator('[role="alertdialog"], [role="dialog"]').filter({ hasText: 'Turns the swap file off' })).toHaveCount(0);
+  expect(posted).toBeFalsy();
 });
