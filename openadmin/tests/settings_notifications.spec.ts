@@ -20,7 +20,8 @@ async function notes(page: Page): Promise<Note[]> {
 async function save(page: Page, values: Record<string, string | boolean>) {
   await page.goto('/settings/notifications');
   for (const [k, v] of Object.entries(values)) {
-    if (typeof v === 'boolean') await page.locator(`input[type="checkbox"][name="${k}"]`).setChecked(v, { force: true });
+    // not forced, the unsaved changes bar can sit over the lower checkboxes and a forced click lands on it
+    if (typeof v === 'boolean') await page.locator(`input[type="checkbox"][name="${k}"]`).setChecked(v);
     else await page.locator(`[name="${k}"]:not([type="hidden"])`).fill(v);
   }
   await page.locator('#tour-save-changes-btn').click();
@@ -87,13 +88,19 @@ test('every action toggle is saved', async ({ page }) => {
 
 test('a RAM threshold over the usage raises an alert on the next check', async ({ page }) => {
   // disk is left alone, going over it makes sentinel empty Trash and prune images
-  test.setTimeout(720_000);
+  test.setTimeout(1_080_000);
+  // sentinel skips the alert while an unread one is there, so old ones get marked read first
+  await page.goto('/notifications');
+  const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
+  const read = await page.request.post('/notifications/mark_as_read/0', { form: { csrf_token: csrf, command: 'mark_all_as_read' }, headers: { Referer: page.url() }, maxRedirects: 0 });
+  expect(read.status(), 'mark all notifications read').toBeLessThan(400);
   // 10 is the lowest the form takes, RAM in use is always above it
   await page.goto('/settings/notifications');
   const min = (await page.locator('input[name="ram"]').getAttribute('min')) ?? '10';
   await save(page, { ram: min });
   const before = await seen(page);
-  await expect.poll(async () => (await fresh(page, before)).some(n => n.title === 'High Memory Usage!'), { timeout: 600_000, intervals: [15_000] }).toBe(true);
+  // it alerts on the second run over the threshold, runs are 5 minutes apart
+  await expect.poll(async () => (await fresh(page, before)).some(n => n.title === 'High Memory Usage!'), { timeout: 960_000, intervals: [15_000] }).toBe(true);
 });
 
 test('thresholds, connection limits, email and SMTP settings are saved', async ({ page }) => {
