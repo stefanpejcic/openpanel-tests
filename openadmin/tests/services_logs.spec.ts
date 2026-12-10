@@ -1,15 +1,16 @@
 import { test, expect } from '@playwright/test';
 
-test('log viewer page loads with selects and settings link', async ({ page }) => {
+test('log viewer page loads with selects', async ({ page }) => {
   await page.goto('/services/logs');
   await expect(page).toHaveURL(/services\/logs/);
 
   await expect(page.locator('#log-select')).toBeVisible();
   await expect(page.locator('#lines-select')).toBeVisible();
-  await expect(page.locator('#tour-log-settings-link')).toHaveAttribute('href', '/services/logs/edit');
+  // the Settings button is gone, the editor is only reached by its URL
+  await expect(page.locator('a[href="/services/logs/edit"]')).toHaveCount(0);
   await expect(page.locator('#log-content')).toHaveText('Select a log file to view its content here.');
 
-  console.log('log viewer page loaded with selects and settings link');
+  console.log('log viewer page loaded with selects');
 });
 
 test('selecting a log file loads its content and reveals download/delete buttons', async ({ page }) => {
