@@ -106,14 +106,19 @@ test('open single user', async ({ page }) => {
     'Overview',
     'Services',
     'Storage',
-    'Edit',
+    'Volumes',
+    'Networks',
     'Permissions',
     'Export',
     'Suspend',
     'Delete',
     'Activity Log',
+    'Resource usage',
     'Login Log',
   ];
+
+  // account fields are edited in place on Overview, there's no Edit tab
+  await expect(nav.getByText('Edit', { exact: true })).toHaveCount(0);
 
   for (const item of expectedItems) {
     await expect(
