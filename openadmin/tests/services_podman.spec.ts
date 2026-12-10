@@ -188,14 +188,16 @@ test('an unused test image is deleted from its row', async ({ page }) => {
   test.setTimeout(180_000);
   await page.goto('/services/podman#images');
   const rows = page.locator('#podman-images-tbody tr');
-  const target = rows.filter({ hasText: /alpine|busybox/ }).filter({ hasText: 'Unused' }).first();
+  // matched by the full ref in the row menu, a tag like httpd:alpine must never be picked
+  const testImage = /^More actions for docker\.io\/library\/(alpine|busybox):/;
+  const target = rows.filter({ has: page.getByRole('button', { name: testImage }) }).filter({ hasText: 'Unused' }).first();
   test.skip(await target.count() === 0, 'no unused alpine/busybox image, the Delete unused spec pulls one');
-  const name = (await target.locator('td').nth(1).innerText()).trim().split('\n')[0];
+  const ref = (await target.getByRole('button', { name: testImage }).getAttribute('aria-label'))!.replace('More actions for ', '');
   await target.locator('[role="menuitem"]', { hasText: 'Delete' }).dispatchEvent('click');
   const ok = page.getByRole('alertdialog').getByRole('button', { name: /delete/i });
   if (await ok.isVisible().catch(() => false)) await ok.click();
   await expect(async () => {
     await page.goto('/services/podman#images');
-    await expect(page.locator('#podman-images-tbody tr').filter({ hasText: name }).filter({ hasText: 'Unused' })).toHaveCount(0, { timeout: 3_000 });
+    await expect(page.getByRole('button', { name: `More actions for ${ref}`, exact: true })).toHaveCount(0, { timeout: 3_000 });
   }).toPass({ timeout: 120_000 });
 });
