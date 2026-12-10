@@ -26,7 +26,8 @@ async function setToggle(page: Page, name: string, on: boolean) {
 }
 
 test('POP3 on and off opens and closes port 110', async ({ page }) => {
-  test.setTimeout(600_000);
+  // two mail server restarts plus the polls, a slow restart ran past 10 minutes
+  test.setTimeout(900_000);
   await page.goto('/emails/settings');
   const box = page.locator('input[type="checkbox"][name="ENABLE_POP3"]');
   test.skip(await box.count() === 0, 'the mail server is not installed');
@@ -43,7 +44,8 @@ test('POP3 on and off opens and closes port 110', async ({ page }) => {
 });
 
 test('IMAP on and off opens and closes port 143', async ({ page }) => {
-  test.setTimeout(600_000);
+  // two mail server restarts plus the polls, a slow restart ran past 10 minutes
+  test.setTimeout(900_000);
   await page.goto('/emails/settings');
   const box = page.locator('input[type="checkbox"][name="ENABLE_IMAP"]');
   test.skip(await box.count() === 0, 'the mail server is not installed');
