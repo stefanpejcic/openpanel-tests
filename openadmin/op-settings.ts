@@ -40,6 +40,11 @@ export async function setOpenpanelFields(page: Page, values: Record<string, stri
     // the form is never closed in the template, so its fields belong to it without being inside it in the DOM
     const el = page.locator(`[name="${name}"]:not([type="hidden"])`).first();
     const tag = await el.evaluate(e => e.tagName);
+    // logo fields start on the upload input when no logo is set, the URL one shows after the switch
+    if (tag === 'INPUT' && !(await el.isVisible())) {
+      const toUrl = el.locator('xpath=ancestor::div[@x-data][1]').getByRole('button', { name: 'Use an image URL instead' });
+      if (await toUrl.count()) await toUrl.click();
+    }
     if (tag === 'SELECT') await el.selectOption(value);
     else await el.fill(value);
   }

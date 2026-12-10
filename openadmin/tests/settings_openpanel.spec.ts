@@ -42,7 +42,7 @@ test.afterAll(async ({ browser }, testInfo) => {
 
 test('page loads with every section', async ({ page }) => {
   await page.goto('/settings/open-panel');
-  for (const id of ['brand', 'nameservers', 'users', 'display', 'files', 'databases', 'security', 'login_ratelimit', 'wordpress', 'ai_assistant']) {
+  for (const id of ['brand', 'display', 'dashboard', 'security', 'passwords', 'users', 'nameservers', 'files', 'databases', 'history', 'wordpress', 'ai_assistant', 'integrations']) {
     await expect(page.locator(`h2#${id}`), id).toBeVisible();
   }
 });
