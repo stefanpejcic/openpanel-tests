@@ -88,12 +88,17 @@ test('containers page New Service button navigates to add form', async ({ page }
 // sets a cpu or ram limit inline on the row, returns what was set before
 async function setLimit(page: Page, row: Locator, kind: 'cpu' | 'ram', value: string): Promise<string> {
   const cell = row.locator(`td[x-show*="${kind}"]`);
-  await row.hover();
-  await cell.hover();
-  await cell.locator('a').first().click();
-
   const input = cell.locator('input[name="value"]');
-  await expect(input).toBeVisible();
+  // the edit link only shows while the mouse is over the row (group-hover), and the alert from the
+  // previous change shifts the table, leaving the mouse off the row and the link hidden (#1485),
+  // so hover and click again until the input opens
+  await expect(async () => {
+    if (await input.isVisible()) return;
+    await row.hover();
+    await cell.hover();
+    await cell.locator('a').first().click({ timeout: 2_000 });
+    await expect(input).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   const before = await input.inputValue();
   await input.fill(value);
 
@@ -108,9 +113,22 @@ async function setLimit(page: Page, row: Locator, kind: 'cpu' | 'ram', value: st
   return before;
 }
 
+// Start/Stop sit in the row's Actions dropdown; the page shows Stop instead of Start once the /json/services
+// stats mark the container running, so wait for those first (at least one container always runs)
+async function waitForStats(page: Page) {
+  await expect(page.locator('#total_records_count')).not.toHaveText('0/', { timeout: 30_000 });
+}
+
+async function isRunning(page: Page, row: Locator): Promise<boolean> {
+  await waitForStats(page);
+  return !(await row.locator('li[id^="stop-item-"]').getAttribute('class') ?? '').split(/\s+/).includes('hidden');
+}
+
 async function startStop(page: Page, row: Locator, action: 'start' | 'stop') {
-  await row.hover();
-  const btn = row.locator('td[x-show*="actions"]').getByRole('button', { name: action === 'start' ? 'Start' : 'Stop', exact: true }).first();
+  await waitForStats(page);
+  await row.getByRole('button', { name: 'Actions' }).click();
+  const btn = row.locator(`li[id^="${action}-item-"] button[type="submit"]`);
+  await expect(btn).toBeVisible();
   await Promise.all([
     page.waitForResponse(resp =>
       resp.url().includes(`/containers/${action}/`) && resp.request().method() === 'POST'
@@ -154,24 +172,15 @@ test('edit cpu, ram and toggle container state for all rows', async ({ page }) =
     await setLimit(page, rows.nth(i), 'ram', ramBefore);
 
     // 4. TOGGLE STATE, ending where it started
-    const freshRow = rows.nth(i);
-    await freshRow.hover();
-    const actionsCell = freshRow.locator('td[x-show*="actions"]');
-    const startBtn = actionsCell.getByRole('button', { name: 'Start', exact: true }).first();
-    const stopBtn = actionsCell.getByRole('button', { name: 'Stop', exact: true }).first();
-
-    if (await stopBtn.count() && await stopBtn.isVisible()) {
+    if (await isRunning(page, rows.nth(i))) {
       await startStop(page, rows.nth(i), 'stop');
+      expect(await isRunning(page, rows.nth(i)), `${service} still running after stop`).toBe(false);
       await startStop(page, rows.nth(i), 'start');
-      await rows.nth(i).hover();
-      await expect(stopBtn).toBeVisible({ timeout: 30_000 });
-    } else if (await startBtn.count() && await startBtn.isVisible()) {
-      await startStop(page, rows.nth(i), 'start');
-      await rows.nth(i).hover();
-      await expect(stopBtn).toBeVisible({ timeout: 30_000 });
-      await startStop(page, rows.nth(i), 'stop');
+      expect(await isRunning(page, rows.nth(i)), `${service} not running after start`).toBe(true);
     } else {
-      console.log(`Container row ${i + 1} (${service}) has no visible Start or Stop button`);
+      await startStop(page, rows.nth(i), 'start');
+      expect(await isRunning(page, rows.nth(i)), `${service} not running after start`).toBe(true);
+      await startStop(page, rows.nth(i), 'stop');
     }
 
     await page.waitForTimeout(2000);

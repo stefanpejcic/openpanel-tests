@@ -69,6 +69,9 @@ test('remove a passkey', async ({ page, baseURL }) => {
 
   const row = page.locator('tr', { hasText: passkeyName });
   await expect(row).toBeVisible();
+  // registering ends in location.reload(), and confirm.js is a defer script: a click before it runs
+  // submits the form with no confirm dialog (#1485), so wait until the reloaded page has loaded
+  await page.waitForLoadState('load');
 
   // data-confirm opens the panel's own confirm dialog (static/js/confirm.js), not a browser one
   await row.getByRole('button', { name: 'Remove' }).click();

@@ -34,8 +34,29 @@ if [ -s "$FEATURES" ] && [ -f "$CONF" ]; then
     fi
 fi
 
-if opencli user-list --json 2>/dev/null | grep -q "\"username\": *\"$USER_NAME\""; then
-    plan=$(opencli user-list --json 2>/dev/null | python3 -c "import sys,json; print(next((u['package']['name'] for u in json.load(sys.stdin)['data'] if u['username']=='$USER_NAME'), ''))" 2>/dev/null)
+# parsed instead of grepped: the grep missed an existing user (#1485: "creating testinguser" -> "already taken"),
+# so the plan was never checked. Skips anything printed before the JSON and matches a suspended
+# user (SUSPENDED_<ts>_name) too. Prints "<suspended 0|1>\t<plan>", nothing when the user doesn't exist.
+user_row=$(opencli user-list --json 2>/dev/null | python3 -c "
+import sys, json
+raw = sys.stdin.read()
+try:
+    data = json.loads(raw[raw.index('{'):])['data']
+except Exception:
+    sys.exit(0)
+for u in data:
+    name = u.get('username', '')
+    if name == '$USER_NAME' or (name.startswith('SUSPENDED_') and name.endswith('_$USER_NAME')):
+        print('%d\t%s' % (bool(u.get('suspended')), (u.get('package') or {}).get('name', '')))
+        break
+" 2>/dev/null)
+
+if [ -n "$user_row" ]; then
+    plan="${user_row#*$'\t'}"
+    if [ "${user_row%%$'\t'*}" = "1" ]; then
+        echo "unsuspending $USER_NAME"
+        opencli user-unsuspend "$USER_NAME"
+    fi
     if [ "$plan" != "$PLAN" ]; then
         echo "moving $USER_NAME from '$plan' to '$PLAN'"
         opencli user-change_plan "$USER_NAME" "$PLAN"
@@ -53,6 +74,13 @@ fi
 if [ "$(podman inspect -f '{{.State.Running}}' openadmin_ftp 2>/dev/null)" != "true" ]; then
     echo "starting openadmin_ftp"
     (cd /root && podman-compose up -d openadmin_ftp >/dev/null 2>&1)
+fi
+
+# the user panel only checks that the shared phpmyadmin container runs and otherwise shows
+# "phpMyAdmin is currently unavailable" (#1485), so bring it up the same way
+if [ "$(podman inspect -f '{{.State.Running}}' phpmyadmin 2>/dev/null)" != "true" ]; then
+    echo "starting phpmyadmin"
+    podman start phpmyadmin >/dev/null 2>&1 || (cd /root && podman-compose up -d phpmyadmin >/dev/null 2>&1)
 fi
 
 MAILENV=/usr/local/mail/openmail/mailserver.env

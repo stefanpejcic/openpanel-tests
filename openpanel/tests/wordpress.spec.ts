@@ -80,22 +80,38 @@ test.describe.serial('wp-admin tests', () => {
   });
 
   test('wp-admin - upgrade wordpress core', async ({ page }) => {
-    test.setTimeout(5 * 60 * 1000);
+    // the beforeEach login shares this budget, so the update itself gets the 5 minutes it waits for below
+    test.setTimeout(10 * 60 * 1000);
 
     await page.goto(`${WP_ADMIN.url}/update-core.php`, { waitUntil: 'domcontentloaded' });
 
     const upgradeButton = page.locator('input#upgrade[name="upgrade"]');
     if (await upgradeButton.count()) {
       await expect(upgradeButton).toBeVisible();
-      console.log('WordPress core update available, clicking update button...');
+      const offered = await upgradeButton.getAttribute('value');
+      console.log(`WordPress core update available (${offered}), clicking update button...`);
       await Promise.all([
-        page.waitForURL(/update\.php|update-core\.php/, { timeout: 5 * 60 * 1000 }),
+        page.waitForURL(/update\.php|update-core\.php/, { timeout: 60_000, waitUntil: 'commit' }),
         upgradeButton.click(),
       ]);
-      await expect(page.locator('body')).toContainText(
-        /WordPress has been updated|Update Complete|Welcome to WordPress|Success/i,
-        { timeout: 5 * 60 * 1000 }
-      );
+      // the update page streams its progress and can stay blank until the download from wordpress.org
+      // finishes (#1485: <body></body> for 5 min), so if it never renders, check the result on a fresh load:
+      // update-core.php stops offering the same update once core is updated (it shows "Re-install" instead)
+      const done = /WordPress has been updated|Update Complete|Welcome to WordPress|Success/i;
+      const rendered = await expect(page.locator('body')).toContainText(done, { timeout: 4 * 60 * 1000 })
+        .then(() => true, () => false);
+      if (!rendered) {
+        console.log('update page never rendered, checking update-core.php instead');
+        await expect(async () => {
+          await page.goto(`${WP_ADMIN.url}/update-core.php`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+          await expect(page.locator('#wpadminbar')).toBeVisible({ timeout: 10_000 });
+          if (!/re-?install/i.test(offered ?? '')) {
+            const btn = page.locator('input#upgrade[name="upgrade"]');
+            const now = (await btn.count()) ? await btn.getAttribute('value') : null;
+            expect(now, 'core update still offered').not.toBe(offered);
+          }
+        }).toPass({ timeout: 4 * 60 * 1000 });
+      }
       console.log('WordPress core update completed');
     } else {
       console.log('WordPress core already up to date');
