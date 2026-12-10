@@ -8,6 +8,10 @@ const FTP = `pwq${stamp}`;
 
 test('an FTP quota set by the admin shows for the user', async ({ page, browser }, testInfo) => {
   test.setTimeout(300_000);
+  // another spec may have stopped the FTP server, it's started the way the Services page does
+  await page.goto('/services');
+  const adminCsrf = await page.locator('input[name="csrf_token"]').first().inputValue();
+  await page.request.post('/service/start/openadmin_ftp', { form: { csrf_token: adminCsrf }, headers: { Referer: page.url() }, timeout: 120_000 });
   const user = await openUserPanel(browser, testInfo);
   let full = '';
   try {
