@@ -29,8 +29,19 @@ test('create a set', async ({ page }) => {
 
 
 
+
+// what the server saved, so a toggle that comes back wrong shows whether the post or the page lost it
+async function logSavedMismatch(page, expected: boolean) {
+  const res = await page.request.get(`${new URL(page.url()).pathname}?output=json`);
+  if (!res.ok()) return;
+  const body = await res.json();
+  const off = (body.features || []).filter(f => !!f.status !== expected).map(f => f.name);
+  if (off.length) console.log(`saved set has ${off.length} feature(s) ${expected ? 'off' : 'on'}: ${off.join(', ')}`);
+}
+
 // helper
 const assertAllToggles = async (page, expected: 'true' | 'false') => {
+  await logSavedMismatch(page, expected === 'true');
   const rows = page.locator('tbody tr');
   const count = await rows.count();
 
@@ -92,7 +103,7 @@ test('edit features', async ({ page }) => {
     selectedRows.push({ row, toggle, name });
   }
 
-  await page.getByRole('button', { name: 'Save' }).click();
+  await Promise.all([page.waitForURL(/features\//), page.locator('#tour-save-features-btn').click()]);
 
   await expect(page.getByText('features updated successfully')).toBeVisible();
 
@@ -130,7 +141,7 @@ test('enable all features', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`features/${firstFeature}`));
 
   await page.getByRole('button', { name: 'Enable All' }).click();
-  await page.getByRole('button', { name: 'Save' }).click();  
+  await Promise.all([page.waitForURL(/features\//), page.locator('#tour-save-features-btn').click()]);  
   
   await expect(page.getByText('features updated successfully')).toBeVisible();
   await assertAllToggles(page, 'true');
@@ -160,7 +171,7 @@ test('disable all features', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`features/${firstFeature}`));
 
   await page.getByRole('button', { name: 'Disable All' }).click();
-  await page.getByRole('button', { name: 'Save' }).click();  
+  await Promise.all([page.waitForURL(/features\//), page.locator('#tour-save-features-btn').click()]);  
   
   await expect(page.getByText('features updated successfully')).toBeVisible();
   await assertAllToggles(page, 'false');
