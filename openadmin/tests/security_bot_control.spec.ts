@@ -109,10 +109,11 @@ async function apiPost(api: APIRequestContext, data: object) {
   return { status: res.status(), body: await res.json().catch(() => ({})) };
 }
 
-test('page loads with module badge, traffic report and per-site policies', async ({ page }) => {
+test('page loads with module switch, traffic report and per-site policies', async ({ page }) => {
   await page.goto('/security/bot-control');
   await expect(page.getByRole('heading', { name: 'AI & bot control' })).toBeVisible();
-  await expect(page.getByText(/^Module (enabled|disabled)$/)).toBeVisible();
+  // no badge anymore, the header has Disable module when it's on and the page an Enable module button when off
+  await expect(page.getByRole('button', { name: /^(Enable|Disable) module$/ }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: "Who's hitting the server" })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Per-site AI crawler policies' })).toBeVisible();
 
@@ -122,7 +123,7 @@ test('page loads with module badge, traffic report and per-site policies', async
   for (const p of ['allow', 'ratelimit', 'block']) expect(s.policy_counts).toHaveProperty(p);
   expect(s.rate_limit).toBeGreaterThan(0);
   await expect(page.locator('#rate_limit')).toHaveValue(String(s.rate_limit));
-  await expect(page.getByText(`Rate-limit (${s.rate_limit}/min)`, { exact: true })).toBeVisible();
+  await expect(page.locator('select[name="policy"] option[value="ratelimit"]')).toHaveText(`Rate-limit AI bots (${s.rate_limit}/min)`);
   console.log(`bot control: module ${s.module_enabled ? 'on' : 'off'}, ${s.domains.length} domains, ${s.rate_limit} requests/min`);
 });
 
@@ -186,7 +187,7 @@ test('a lower rate limit set by the admin is what caddy enforces, then put back'
       await setLimit(page, lowered);
       expect((await state(page)).rate_limit).toBe(lowered);
       await expect(page.locator('#rate_limit')).toHaveValue(String(lowered));
-      await expect(page.getByText(`Rate-limit (${lowered}/min)`, { exact: true })).toBeVisible();
+      await expect(page.locator('select[name="policy"] option[value="ratelimit"]')).toHaveText(`Rate-limit AI bots (${lowered}/min)`);
 
       await setPolicy(page, domain, 'ratelimit');
       const { gpt, claude } = crawlers();
@@ -297,7 +298,7 @@ test('a reseller sees only their own domains and can not change the module or th
     await expect(reseller.getByRole('heading', { name: 'AI & bot control' })).toBeVisible();
     await expect(reseller.locator('#bot_rate_limit')).toHaveCount(0);
     await expect(reseller.getByRole('button', { name: /^(Enable module|Disable module)$/ })).toHaveCount(0);
-    await expect(reseller.getByText(`Rate-limit (${admin.rate_limit}/min)`, { exact: true })).toBeVisible();
+    await expect(reseller.locator('select[name="policy"] option[value="ratelimit"]')).toHaveText(`Rate-limit AI bots (${admin.rate_limit}/min)`);
 
     const res = await reseller.request.get('/security/bot-control?output=json');
     expect(res.ok()).toBeTruthy();
