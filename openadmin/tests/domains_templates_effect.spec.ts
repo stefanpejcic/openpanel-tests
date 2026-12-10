@@ -7,7 +7,8 @@ import { openUserPanel } from '../op-settings';
 test.describe.configure({ mode: 'serial' });
 
 const stamp = Date.now() % 100000;
-const DOMAIN = `pwtpl${stamp}.tests.openpanel.org`;
+// a fixed name whose certificate caddy already keeps, a new name each run hit the Let's Encrypt limit and never got https
+const DOMAIN = 'pwtpl1325.tests.openpanel.org';
 const original: Record<string, string> = {};
 
 const FIELDS: Record<string, string> = {
@@ -30,6 +31,19 @@ async function domainAction(page: Page, action: string) {
   const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
   return page.request.post(`/domains/${action}/toggle`, { form: { csrf_token: csrf, domain_name: DOMAIN }, headers: { Referer: page.url() } });
 }
+
+// a stopped run can leave the domain behind, adding it again would fail
+test.beforeAll(async ({ browser }, testInfo) => {
+  test.setTimeout(180_000);
+  const ctx = await browser.newContext(testInfo.project.use as any);
+  const page = await ctx.newPage();
+  await page.goto('/domains');
+  if (await page.getByText(DOMAIN, { exact: true }).count()) {
+    const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
+    await page.request.post('/domains/delete/toggle', { form: { csrf_token: csrf, domain_name: DOMAIN }, headers: { Referer: page.url() }, timeout: 120_000 }).catch(() => null);
+  }
+  await ctx.close();
+});
 
 test.afterAll(async ({ browser }, testInfo) => {
   test.setTimeout(300_000);
