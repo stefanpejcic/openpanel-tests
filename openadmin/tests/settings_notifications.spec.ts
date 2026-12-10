@@ -117,6 +117,20 @@ test('thresholds, connection limits, email and SMTP settings are saved', async (
   for (const [k, v] of Object.entries(present)) await expect(page.locator(`[name="${k}"]:not([type="hidden"])`).first(), k).toHaveValue(v);
 });
 
+test('mail queue alert and the hold switch are saved', async ({ page }) => {
+  await page.goto('/settings/notifications');
+  const hold = page.locator('#mail_hold');
+  test.skip(await page.locator('#mail_queue').count() === 0, 'no mail queue alert on this version');
+  const wasHeld = await hold.isChecked();
+  await save(page, { mail_queue: '123', mail_hold: !wasHeld });
+  await page.reload();
+  await expect(page.locator('#mail_queue')).toHaveValue('123');
+  await expect(hold).toBeChecked({ checked: !wasHeld });
+  await expect(page.locator('#mail_hold_help')).toContainText('Emails > Email queue');
+  // afterAll puts the original form back, the switch is flipped back here too so a failure later leaves it right
+  await save(page, { mail_hold: wasHeld });
+});
+
 test('SSH whitelist is saved and bad entries are refused', async ({ page }) => {
   await page.goto('/settings/notifications');
   const field = page.locator(`[name="ssh_whitelist"]`);
