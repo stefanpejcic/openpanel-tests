@@ -45,6 +45,8 @@ test('a service process limit is saved and then put back', async ({ page }) => {
 
   const action = (await form.getAttribute('action'))!;
   const service = action.split('/').pop()!;
+  // alpine fills the limit in after load, reading it earlier gives an empty string
+  await expect(form.locator('input[name="value"]')).toHaveValue(/^\d+$/);
   const original = await form.locator('input[name="value"]').inputValue();
   const csrf = await form.locator('input[name="csrf_token"]').inputValue();
   const set = async (value: string) => {
@@ -69,6 +71,8 @@ test('a service limit saved from the page answers with json', async ({ page }) =
   const form = page.locator(`form[action^="/containers/${USER}/pids/"]`).first();
   test.skip(await form.count() === 0, `${USER} has no services listed`);
   const action = (await form.getAttribute('action'))!;
+  // alpine fills the limit in after load, reading it earlier gives an empty string
+  await expect(form.locator('input[name="value"]')).toHaveValue(/^\d+$/);
   const original = await form.locator('input[name="value"]').inputValue();
   const csrf = await form.locator('input[name="csrf_token"]').inputValue();
   const post = (value: string) => page.request.post(action, {
