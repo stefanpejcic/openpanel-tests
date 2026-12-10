@@ -26,8 +26,15 @@ const NO_AUTHED_CALL = [
 ];
 
 // parameterless GETs that are fine to answer 4xx: the service behind them isn't set up for the account,
-// or they need a query parameter (database-size wants ?domain= or ?database=)
-const MAY_BE_UNAVAILABLE = [/^\/api\/cache\//, /^\/api\/webserver-conf\/litespeed-license$/, /^\/api\/sites\/database-size$/];
+// or they need a query parameter (database-size wants ?domain= or ?database=, deploy/status wants ?site=),
+// crons/log is 404 until the first cron job creates the cron container
+const MAY_BE_UNAVAILABLE = [
+  /^\/api\/cache\//,
+  /^\/api\/webserver-conf\/litespeed-license$/,
+  /^\/api\/sites\/database-size$/,
+  /^\/api\/deploy\/status$/,
+  /^\/api\/crons\/log$/,
+];
 
 type Endpoint = { path: string; methods: string[] };
 

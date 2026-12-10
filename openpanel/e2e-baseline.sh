@@ -48,8 +48,9 @@ else
 fi
 
 # the admin suite stops the FTP server and switches IMAP off and back on, a run killed in between
-# (job timeout, cancel, daily reset) leaves them off and the ftp, api and webmail specs fail
-if podman container exists openadmin_ftp 2>/dev/null && [ "$(podman inspect -f '{{.State.Running}}' openadmin_ftp 2>/dev/null)" != "true" ]; then
+# (job timeout, cancel, daily reset) leaves them off and the ftp, api and webmail specs fail.
+# stopping FTP can remove the container too (#1479: openadmin_ftp was gone), so start it when it's missing as well
+if [ "$(podman inspect -f '{{.State.Running}}' openadmin_ftp 2>/dev/null)" != "true" ]; then
     echo "starting openadmin_ftp"
     (cd /root && podman-compose up -d openadmin_ftp >/dev/null 2>&1)
 fi

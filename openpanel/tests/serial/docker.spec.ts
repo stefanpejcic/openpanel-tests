@@ -97,10 +97,11 @@ async function setLimit(page: Page, row: Locator, kind: 'cpu' | 'ram', value: st
   const before = await input.inputValue();
   await input.fill(value);
 
+  // a limit change recreates the container, give it time but never hang the suite (#1479: elasticsearch hung 1.5h)
   await Promise.all([
     page.waitForResponse(resp =>
       resp.url().includes(`/containers/${kind}/`) && resp.request().method() === 'POST'
-    ),
+    , { timeout: 120_000 }),
     cell.locator('button[type="submit"]').click(),
   ]);
   await expect(input).toBeHidden();
@@ -113,7 +114,7 @@ async function startStop(page: Page, row: Locator, action: 'start' | 'stop') {
   await Promise.all([
     page.waitForResponse(resp =>
       resp.url().includes(`/containers/${action}/`) && resp.request().method() === 'POST'
-    ),
+    , { timeout: 120_000 }),
     btn.click(),
   ]);
   await expect(page.locator('body')).toContainText(action === 'start' ? /(?<!de)activated successfully/i : /deactivated successfully/i);
@@ -121,7 +122,9 @@ async function startStop(page: Page, row: Locator, action: 'start' | 'stop') {
 
 // every container gets its limits and running state back, the specs after this one still need them
 test('edit cpu, ram and toggle container state for all rows', async ({ page }) => {
-  test.setTimeout(9000_000);
+  // the config sets no action timeout, so cap every click/hover here and the whole test at 30 min
+  test.setTimeout(30 * 60_000);
+  page.setDefaultTimeout(30_000);
   await page.goto('/containers');
 
   const rows = page.locator('#containers-table tr.domain_row');
