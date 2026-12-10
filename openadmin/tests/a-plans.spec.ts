@@ -237,7 +237,8 @@ test('edit hosting plan and verify all fields', async ({ page }) => {
   await featureSet.selectOption('mysql_only');
   await expect(featureSet).toHaveValue('mysql_only');
 
-  await page.getByRole('button', { name: 'Save changes' }).click();
+  // the form's own button, the unsaved changes bar has one with the same name
+  await page.locator('form').getByRole('button', { name: 'Save changes' }).click();
 
   // Verify success notification.
   const successAlert = page.getByRole('alert');

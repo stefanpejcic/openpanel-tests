@@ -44,7 +44,8 @@ test('check updates page', async ({ page, context }) => {
 test('update preferences are saved and the original is put back', async ({ page }) => {
   await page.goto('/settings/updates');
   const combobox = page.locator('select[name="preference"]');
-  const saveBtn = page.getByRole('button', { name: 'Save' });
+  // exact, the unsaved changes bar adds a Save changes button too
+  const saveBtn = page.getByRole('button', { name: 'Save', exact: true });
   const original = await combobox.inputValue();
 
   try {
