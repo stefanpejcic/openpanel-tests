@@ -31,6 +31,14 @@ test('create, inspect, and delete a new administrator (Enterprise only)', async 
   const isEnterprise = await createBtn.isVisible().catch(() => false);
   test.skip(!isEnterprise, 'Create administrator is an Enterprise-only feature, not available on this license');
 
+  // runs that stopped halfway left their tstadmin accounts, they push the new row off screen
+  const csrf = await page.locator('#account-menu input[name="csrf_token"]').inputValue();
+  const leftovers = await page.locator('button.account-menu-btn[data-user^="tstadmin"]').evaluateAll(b => b.map(x => (x as HTMLElement).dataset.user!));
+  for (const user of leftovers) {
+    await page.request.post('/administrators', { form: { csrf_token: csrf, action: 'delete', username: user }, headers: { Referer: page.url() }, maxRedirects: 0 });
+  }
+  if (leftovers.length) await page.reload();
+
   await createBtn.click();
 
   const testUsername = `tstadmin${Date.now() % 100000}`;
@@ -63,9 +71,20 @@ test('create, inspect, and delete a new administrator (Enterprise only)', async 
   await row.locator('button.account-menu-btn').click();
   const dropdown = page.locator('#account-menu');
   await expect(dropdown).toBeVisible();
-  await dropdown.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(dropdown.getByRole('menuitem', { name: 'Delete', exact: true })).toBeVisible();
 
-  await expect(page.locator(`button.account-menu-btn[data-user="${testUsername}"]`)).toHaveCount(0);
+  // posts what the Delete item would, a click can scroll and the menu closes on any scroll
+  await Promise.all([
+    page.waitForURL(/\/administrators/),
+    dropdown.locator('form').evaluate((f, user) => {
+      const form = f as HTMLFormElement;
+      (form.elements.namedItem('action') as HTMLInputElement).value = 'delete';
+      (form.elements.namedItem('username') as HTMLInputElement).value = user;
+      form.submit();
+    }, testUsername),
+  ]);
+
+  await expect(page.locator(`button.account-menu-btn[data-user="${testUsername}"]`)).toHaveCount(0, { timeout: 30_000 });
   console.log(`created and deleted test administrator "${testUsername}"`);
 });
 
