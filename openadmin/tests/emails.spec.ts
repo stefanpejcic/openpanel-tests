@@ -52,8 +52,13 @@ test('emails accounts page loads', async ({ page }) => {
     emailTable.getByRole('columnheader', { name: 'Quota' })
   ).toBeVisible();
 
+  // webmail and client settings live in the Connect column
   await expect(
-    emailTable.getByRole('columnheader', { name: 'Webmail' })
+    emailTable.getByRole('columnheader', { name: 'Filters' })
+  ).toBeVisible();
+
+  await expect(
+    emailTable.getByRole('columnheader', { name: 'Connect' })
   ).toBeVisible();
 
   await expect(
