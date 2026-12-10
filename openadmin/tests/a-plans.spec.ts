@@ -346,9 +346,11 @@ test('search hosting plans', async ({ page }) => {
   await navigateToUserPackages(page);
   await page.getByRole('searchbox', { name: 'Search by plan name…' }).fill('Standard');
   
-  const row = page.locator('tr:not([data-cluster-node])').filter({ hasText: 'Standard' });
+  // the search matches the whole row, so test plans with Standard plan as their upsell show up too
+  const visible = page.locator('tr.user-row:not([data-cluster-node]):visible');
+  const row = visible.filter({ has: page.getByRole('cell', { name: 'Standard plan', exact: true }) });
   await expect(row).toHaveCount(1);
-  await expect(row).toHaveText(/Standard plan/i);
+  await expect(visible.filter({ hasNotText: 'Standard' })).toHaveCount(0);
 
   console.log('Plan search is functional');
 });
