@@ -48,17 +48,44 @@ test('toggle dark mode', async ({ page }) => {
 
   await page.locator('#user-btn-info').click();
 
-  await expect(page.locator('#theme-toggle-dark-icon')).toBeVisible();
+  // Light, Dark and Split radios (same ids in the built-in and Modern themes), whichever was picked last is restored at the end
+  const modes = page.locator('#theme-modes');
+  await expect(modes).toBeVisible();
+  const html = page.locator('html');
+  const sidebar = page.locator('#sidebar');
+  const start = await modes.locator('[aria-checked="true"]').getAttribute('data-theme');
 
-  await page.locator('#theme-toggle-dark-icon').click();
-  await expect(page.locator('#theme-toggle-light-icon')).toBeVisible();
-  await expect(page.locator('html')).toHaveClass(/dark/);
+  const pick = async (mode: string) => {
+    if (await modes.isHidden()) await page.locator('#user-btn-info').click();
+    await modes.locator(`[data-theme="${mode}"]`).click();
+    await expect(modes.locator(`[data-theme="${mode}"]`)).toHaveAttribute('aria-checked', 'true');
+    await expect(modes.locator('[aria-checked="true"]')).toHaveCount(1);
+  };
 
-  await page.locator('#theme-toggle-light-icon').click();
-  await expect(page.locator('#theme-toggle-dark-icon')).toBeVisible();
-  await expect(page.locator('html')).not.toHaveClass(/dark/);
+  try {
+    await pick('dark');
+    await expect(html).toHaveClass(/(^|\s)dark(\s|$)/);
+    await expect(html).not.toHaveClass(/theme-split/);
 
-  console.log('Dark mode switch is working');
+    await pick('split');
+    await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/);
+    await expect(html).toHaveClass(/theme-split/);
+    await expect(sidebar).toHaveClass(/(^|\s)dark(\s|$)/);
+
+    // split survives a reload
+    await page.reload();
+    await expect(html).toHaveClass(/theme-split/);
+    await expect(sidebar).toHaveClass(/(^|\s)dark(\s|$)/);
+
+    await pick('light');
+    await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/);
+    await expect(html).not.toHaveClass(/theme-split/);
+    await expect(sidebar).not.toHaveClass(/(^|\s)dark(\s|$)/);
+  } finally {
+    if (start) await pick(start);
+  }
+
+  console.log('theme picker is working');
 });
 
 // SEARCH
