@@ -5,7 +5,7 @@ import { openUserPanel } from '../op-settings';
 
 // what the admin does to a mailbox on Emails > Accounts is checked over IMAP and SMTP:
 // a new password works and the old one doesn't, a quota is what IMAP reports, receive and send restrictions refuse mail,
-// a deleted mailbox can't log in
+// a deleted mailbox can't log in, its kept emails are listed as a mailbox without an account and can be deleted there
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
@@ -91,7 +91,8 @@ test.afterAll(async ({ browser }, testInfo) => {
   test.setTimeout(240_000);
   const ctx = await browser.newContext(testInfo.project.use as any);
   const page = await ctx.newPage();
-  await api(page, '/emails/api/delete', { emails: [EMAIL] }).catch(() => {});
+  // with its emails, or the domain's mail folder is left behind as a mailbox without an account
+  await api(page, '/emails/api/delete', { emails: [EMAIL], delete_emails: true }).catch(() => {});
   await page.goto('/domains');
   const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
   await page.request.post('/domains/delete/toggle', { form: { csrf_token: csrf, domain_name: DOMAIN }, headers: { Referer: page.url() } });
@@ -153,4 +154,29 @@ test('a send restriction refuses the mailbox sending and lifting it lets it send
 test('a mailbox deleted by the admin can no longer log in', async ({ page }) => {
   await api(page, '/emails/api/delete', { emails: [EMAIL] });
   await expect.poll(() => login(P2), { timeout: 60_000, intervals: [3_000] }).toBe(false);
+});
+
+test('a mailbox deleted without its emails is listed without an account and its emails can be deleted', async ({ page }) => {
+  await page.goto('/emails/accounts');
+  await page.getByRole('button', { name: /without an account/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Mailboxes without an account' });
+  await expect(dialog).toBeVisible();
+  const row = dialog.locator('tr', { hasText: EMAIL });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(/\d+(\.\d)? (B|KB|MB)/);
+
+  await row.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Delete stored emails' }).click();
+  const reply = page.waitForResponse(r => r.url().endsWith('/emails/api/orphan-delete'));
+  await dialog.getByRole('button', { name: /Confirm: delete permanently/ }).click();
+  expect((await reply).status()).toBeLessThan(400);
+  await expect(dialog.locator('tr', { hasText: EMAIL })).toHaveCount(0);
+
+  // not listed after a reload either
+  await page.goto('/emails/accounts');
+  const link = page.getByRole('button', { name: /without an account/ });
+  if (await link.count()) {
+    await link.click();
+    await expect(page.getByRole('dialog', { name: 'Mailboxes without an account' }).locator('tr', { hasText: EMAIL })).toHaveCount(0);
+  }
 });

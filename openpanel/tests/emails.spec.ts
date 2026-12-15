@@ -53,10 +53,14 @@ async function expectEmailNotInTable(page: Page, username: string) {
   await expect(page.locator('#email-accounts').getByText(new RegExp(`${username}@`))).toHaveCount(0);
 }
 
-async function deleteEmail(page: Page, username: string) {
+async function deleteEmail(page: Page, username: string, deleteEmails = false) {
   const address = `${username}@${DOMAIN}`;
   await page.goto(`/emails/delete/${address}`);
   await expect(page).toHaveURL(/emails\/delete/);
+  // off by default, the stored emails are kept unless it's ticked
+  const keep = page.locator('#delete_emails');
+  await expect(keep).not.toBeChecked();
+  if (deleteEmails) await keep.check();
   await page.getByRole('button', { name: /confirm delete/i }).click();
   await expect(page).toHaveURL(/\/emails$/, { timeout: 10000 });
   console.log(`Deleted: ${address}`);
@@ -1212,4 +1216,64 @@ test('migrate page walks through the steps and quick fill sets the server', asyn
   } finally {
     await deleteEmail(page, username);
   }
+});
+
+
+// ─── Mailboxes without an account ────────────────────────────────────────────
+
+async function openOrphans(page: Page) {
+  await page.goto('/emails');
+  await page.getByRole('button', { name: /without an account/i }).click();
+  const dialog = page.getByRole('dialog', { name: /mailboxes without an account/i });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+test('deleting an email keeps its emails and the mailbox can be emptied from the emails page', async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  const kept = 'orphankeep';
+  const purged = 'orphanpurge';
+  for (const user of [kept, purged]) {
+    await page.goto('/emails');
+    if (!await page.locator('#email-accounts').getByText(new RegExp(`^${user}@`)).count()) await createEmail(page, user);
+  }
+
+  await deleteEmail(page, kept);
+  await deleteEmail(page, purged, true);
+  await expectEmailNotInTable(page, kept);
+  await expectEmailNotInTable(page, purged);
+
+  // only the one deleted without its emails is listed
+  let dialog = await openOrphans(page);
+  await expect(dialog.getByText(`${kept}@${DOMAIN}`, { exact: true })).toBeVisible();
+  await expect(dialog.getByText(`${purged}@${DOMAIN}`, { exact: true })).toHaveCount(0);
+
+  await dialog.getByRole('checkbox', { name: `${kept}@${DOMAIN}` }).check();
+  const del = dialog.getByRole('button', { name: /delete emails/i });
+  await del.click();
+  // the first click only asks to confirm
+  await expect(dialog.getByRole('button', { name: /click again to delete permanently/i })).toBeVisible();
+  const reply = page.waitForResponse(r => r.url().endsWith('/emails/orphans/delete'));
+  await dialog.getByRole('button', { name: /click again to delete permanently/i }).click();
+  const body = await (await reply).json();
+  expect(body.deleted).toEqual([`${kept}@${DOMAIN}`]);
+
+  // gone after a reload too
+  await page.goto('/emails');
+  const link = page.getByRole('button', { name: /without an account/i });
+  if (await link.count()) {
+    dialog = await openOrphans(page);
+    await expect(dialog.getByText(`${kept}@${DOMAIN}`, { exact: true })).toHaveCount(0);
+  }
+});
+
+test('emails of an existing account can not be deleted as a mailbox without an account', async ({ page }) => {
+  await page.goto('/emails');
+  const first = (await page.locator('#email-accounts tbody tr').first().textContent() ?? '').match(/[\w.+-]+@[\w.-]+/)?.[0];
+  test.skip(!first, 'no email account to try with');
+  const token = await page.evaluate(() => (window as any).csrf_token as string);
+  const r = await page.request.post('/emails/orphans/delete', { data: { emails: [first] }, headers: { 'X-CSRF-Token': token, Referer: page.url() } });
+  expect(r.status()).toBe(409);
+  expect((await r.json()).deleted ?? []).toEqual([]);
+  await expectEmailInTable(page, first!.split('@')[0]);
 });
