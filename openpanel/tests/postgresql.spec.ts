@@ -105,7 +105,8 @@ test('create user', async ({ page }) => {
 
 test('change password', async ({ page }) => {
   await page.goto('/postgresql/users');
-  await page.getByRole('link', { name: ' Change Password' }).click();
+  // by user, the account can have others
+  await page.locator('main a[href="/postgresql/password/stefan_psql_user"]').click();
   await expect(page).toHaveURL(/postgresql\/password/);
   // the generate button only works once the page's script has run
   await page.waitForLoadState('load');

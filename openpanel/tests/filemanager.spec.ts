@@ -720,6 +720,9 @@ const explorerTests = [
 
 for (const { route, columnHeader, valueRegex } of explorerTests) {
   test(route, async ({ page }) => {
+    // the sizes are counted on every visit (cached for 5s only), with hundreds of thousands of files in
+    // docker-data and other workers using the disk that takes 10s or more per page
+    test.setTimeout(3 * 60_000);
     // 1. Initial
     await page.goto(route);
     const table = page.locator('#folders_to_navigate');
@@ -746,7 +749,7 @@ for (const { route, columnHeader, valueRegex } of explorerTests) {
     const dockerLink = page.locator(`a[href*="${route}/docker-data"]`);
     await dockerLink.click();
 
-    await expect(page).toHaveURL(new RegExp(`${route}/docker-data/?`));
+    await expect(page).toHaveURL(new RegExp(`${route}/docker-data/?`), { timeout: 60_000 });
     
     const table2 = page.locator('#folders_to_navigate');
     await expect(table2).toContainText('volumes');

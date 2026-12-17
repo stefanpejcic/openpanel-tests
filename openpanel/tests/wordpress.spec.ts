@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { openSiteTab } from '../site-tabs';
 import { bulkReply, bulkRun, bulkSelect, bulkSelectAllAndClear, ensureDomains, expectInstallSuccess } from '../helpers';
 
@@ -17,6 +17,16 @@ const WP_ADMIN = {
 };
 
 test.setTimeout(5 * 60 * 1000);
+
+
+// the wp-admin tests load so many files that the domain's rate limit answers 429 for a bit, with an empty body, so a blank
+// page here is the limit and not WordPress: ask again until it lets go
+async function gotoSite(page: Page, url: string) {
+  await expect(async () => {
+    const res = await page.goto(url);
+    expect(res?.status(), `${url} is rate limited`).not.toBe(429);
+  }).toPass({ timeout: 90_000, intervals: [5000] });
+}
 
 
 test('list wordpress sites', async ({ page }) => {
@@ -65,18 +75,25 @@ test('install wordpress', async ({ page }) => {
 
 test.describe.serial('wp-admin tests', () => {
   test.beforeEach(async ({ page }) => {
-    // right after a plugin or core update the site can briefly serve a maintenance page instead of the form, so reload until it's there
+    // the login shares the test's budget, a site that is busy updating needs more than one try
+    test.setTimeout(8 * 60 * 1000);
+    // right after a plugin or core update the site can briefly serve a maintenance page, for the form or for the login itself
     await expect(async () => {
       await page.goto(WP_ADMIN.url.replace(/\/wp-admin$/, '/wp-login.php'), { waitUntil: 'domcontentloaded', timeout: 30000 });
       await expect(page.locator('#user_login'), `no login form, page shows: ${(await page.locator('body').innerText()).slice(0, 200)}`).toBeVisible({ timeout: 30000 });
-    }).toPass({ timeout: 180000 });
-    await page.fill('#user_login', WP_ADMIN.username);
-    await page.fill('#user_pass', WP_ADMIN.password);
-    await Promise.all([
-      page.waitForURL(/wp-admin/, { timeout: 30000 }),
-      page.click('#wp-submit'),
-    ]);
-    await expect(page.locator('#wpadminbar')).toBeVisible({ timeout: 30000 });
+      await page.fill('#user_login', WP_ADMIN.username);
+      await page.fill('#user_pass', WP_ADMIN.password);
+      await page.click('#wp-submit');
+      // a core update leaves the database update to the first login
+      const dbUpdate = page.locator('a.button[href*="upgrade.php?step=1"]');
+      const bar = page.locator('#wpadminbar');
+      await expect(bar.or(dbUpdate).first(), `not logged in, ${page.url()} shows: ${(await page.locator('body').innerText()).slice(0, 200)}`).toBeVisible({ timeout: 30000 });
+      if (await dbUpdate.isVisible()) {
+        await dbUpdate.click();
+        await page.goto(WP_ADMIN.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      }
+      await expect(bar).toBeVisible({ timeout: 30000 });
+    }).toPass({ timeout: 240000 });
   });
 
   test('wp-admin - upgrade wordpress core', async ({ page }) => {
@@ -357,12 +374,17 @@ test('live preview', async ({ page }) => {
 test('wp-admin autologin', async ({ page }) => {
   await page.goto('/website?domain=wordpress.tests.openpanel.org');
 
-  const popupPromise = page.waitForEvent('popup');
-  await page.locator('#login_button_text').click();
+  // the link works once, so a login that ran into the rate limit (see gotoSite) needs a new one
+  await expect(async () => {
+    const popupPromise = page.waitForEvent('popup', { timeout: 30_000 });
+    await page.locator('#login_button_text').click();
 
-  const previewPage = await popupPromise;
-  await previewPage.waitForLoadState();
-  await expect(previewPage.locator('body')).toContainText('admin');
+    const previewPage = await popupPromise;
+    await previewPage.waitForLoadState();
+    const text = await previewPage.locator('body').innerText();
+    await previewPage.close();
+    expect(text).toContain('admin');
+  }).toPass({ timeout: 2 * 60_000, intervals: [10_000] });
 
   console.log('wp-admin login is working');
 });
@@ -376,7 +398,7 @@ test('general options', async ({ page }) => {
   const newBlogDescription = 'Test Blog Description';
   const newAdminEmail = 'test@example.com';
 
-  const expectedSuccessToast = 'General options edited successfully';
+  const expectedSuccessToast = 'General options saved successfully.';
 
   // Open website settings
   await page.goto(websiteUrl);
@@ -525,7 +547,7 @@ test('maintenance mode', async ({ page }) => {
   await page.waitForTimeout(5000);
 
   const randomUri = `https://wordpress.tests.openpanel.org?${Math.random().toString(36).slice(2)}`;
-  await page.goto(randomUri);
+  await gotoSite(page, randomUri);
 
   if (wasEnabled) {
     await expect(page.locator('body')).toContainText('Hello world!');
@@ -549,7 +571,7 @@ test('maintenance mode', async ({ page }) => {
   await page.waitForTimeout(5000);
 
   const randomUri2 = `https://wordpress.tests.openpanel.org?${Math.random().toString(36).slice(2)}`;
-  await page.goto(randomUri2);
+  await gotoSite(page, randomUri2);
 
   if (wasEnabled) {
     await expect(page.locator('body')).toContainText('Briefly unavailable for scheduled maintenance.');

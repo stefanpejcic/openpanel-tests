@@ -19,7 +19,8 @@ test('table, clipboard, activity link, search filter and dashboard IP', async ({
   await page.goto('/account/login-history');
 
   const rows = page.locator('#login-log-table tbody tr');
-  const firstRow = rows.first();
+  // newest login from this runner, not the first row: someone else can log in to the shared test account during a run
+  const firstRow = rows.filter({ has: page.getByText(expectedIp, { exact: true }) }).first();
   await expect(firstRow).toBeVisible();
 
   const ipText = (await firstRow

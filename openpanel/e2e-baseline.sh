@@ -111,6 +111,32 @@ if [ "$(opencli port 2>/dev/null)" != "2083" ]; then
     restart=2
 fi
 
+# the admin suite edits the list of PHP options users can change, a run that dies in between leaves one option and
+# PHP > Options has nothing else to edit. It's read on every request, no restart
+OPTIONS=/etc/openpanel/php/options.txt
+if ! grep -qx max_execution_time "$OPTIONS" 2>/dev/null; then
+    echo "putting the default PHP options list back"
+    cat > "$OPTIONS" <<'OPTS'
+allow_url_fopen
+date.timezone
+disable_functions
+display_errors
+error_reporting
+file_uploads
+log_errors
+max_execution_time
+max_input_time
+max_input_vars
+memory_limit
+open_basedir
+output_buffering
+post_max_size
+short_open_tag
+upload_max_filesize
+zlib.output_compression
+OPTS
+fi
+
 if [ "$restart" != 0 ]; then
     echo "restarting openpanel"
     # a port change only applies on recreate, podman restart keeps the old mapping

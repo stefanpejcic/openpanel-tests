@@ -42,17 +42,11 @@ test.describe('Drupal autoinstaller', () => {
     const url = `https://${DOMAIN}/`;
     await page.goto(url);
 
-    const locator = page.locator('body').getByText(SITE_NAME);
-    const timeout = 90000;
-    const start = Date.now();
-
-    while (Date.now() - start < timeout) {
-      if (await locator.first().isVisible().catch(() => false)) break;
-      await page.waitForTimeout(1000);
+    // since 11.5 Drupal's own front page answers visitors with "Access denied", so check the title, not the body
+    await expect(async () => {
       await page.reload();
-    }
-
-    await expect(locator.first()).toBeVisible();
+      await expect(page).toHaveTitle(new RegExp(SITE_NAME), { timeout: 2000 });
+    }).toPass({ timeout: 90_000 });
     console.log('Drupal autoinstaller is fully working');
   });
 

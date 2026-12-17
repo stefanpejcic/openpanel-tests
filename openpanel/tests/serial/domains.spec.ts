@@ -775,7 +775,11 @@ test('editing a cname keeps an external target absolute', async ({ page }) => {
   await row.locator('.edit-button').click();
   const editing = page.locator(`tr:has(.save-button[data-line-number="${line}"])`);
   await editing.locator('input[name="field2"]').fill('7200');
-  await editing.locator('.save-button').click();
+  // a saved edit reloads the page, the delete below needs two clicks on the same page
+  await Promise.all([
+    page.waitForEvent('load'),
+    editing.locator('.save-button').click(),
+  ]);
   await expect(row).toContainText('7200');
   await expect(row).toContainText('target.example.net.');
 

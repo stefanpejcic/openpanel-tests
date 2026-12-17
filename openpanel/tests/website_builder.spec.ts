@@ -21,6 +21,17 @@ async function removeIndexHtml(page) {
   await expect(row).toHaveCount(0);
 }
 
+// a run that stopped halfway leaves the site in the manager, its name is taken then
+async function detachLeftover(page) {
+  await page.goto('/sites');
+  if (!(await page.locator(`tr[id="site-row-${domain}"]`).count())) return;
+  await page.goto(`/website?domain=${domain}`);
+  await page.locator('a#remove-tab').click();
+  await page.locator('button#detach-site').click();
+  await page.locator('button#confirm-detach-site').click();
+  await expect(page.locator('text=Website detached successfully!')).toBeVisible({ timeout: 30000 });
+}
+
 test('website builder install page loads', async ({ page }) => {
   await page.goto('/website-builder/install');
   await expect(page).toHaveURL(/website-builder\/install/);
@@ -44,6 +55,7 @@ test('install form has domain selector', async ({ page }) => {
 
 test('website builder', async ({ page }) => {
   test.setTimeout(3 * 60 * 1000);
+  await detachLeftover(page);
   await removeIndexHtml(page);
 
   // 1. install
@@ -60,14 +72,14 @@ test('website builder', async ({ page }) => {
   await expect(page).toHaveURL(url => url.pathname === '/website-builder/edit' && url.searchParams.get('domain') === domain);
 
   // 2. test edit and save
-  await page.locator('span.gjs-pn-btn.fa.fa-save').click();
+  await page.locator('span.gjs-save-button').click();
   await expect(page.locator('text=Saved successfully!')).toBeVisible({ timeout: 30000 });
   
   await page.goto('http://website-builder.tests.openpanel.org/');
   await expect(async () => {
     await page.reload();
     const html = await page.content();
-    expect(html).toContain('tailwindcss');
+    expect(html).toContain('tailwind.css');
   }).toPass({ timeout: 30000, intervals: [1000] });
 
   

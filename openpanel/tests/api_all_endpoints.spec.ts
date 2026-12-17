@@ -27,6 +27,7 @@ const NO_AUTHED_CALL = [
 
 // parameterless GETs that are fine to answer 4xx: the service behind them isn't set up for the account,
 // or they need a query parameter (database-size wants ?domain= or ?database=, deploy/status wants ?site=),
+// git/site wants ?domain=, git/github/repos and branches want ?account= of a connected account,
 // crons/log is 404 until the first cron job creates the cron container
 const MAY_BE_UNAVAILABLE = [
   /^\/api\/cache\//,
@@ -34,6 +35,8 @@ const MAY_BE_UNAVAILABLE = [
   /^\/api\/sites\/database-size$/,
   /^\/api\/deploy\/status$/,
   /^\/api\/crons\/log$/,
+  /^\/api\/git\/site$/,
+  /^\/api\/git\/github\/(repos|branches)$/,
 ];
 
 type Endpoint = { path: string; methods: string[] };
