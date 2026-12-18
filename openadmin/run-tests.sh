@@ -62,7 +62,8 @@ else
   {
     echo "=== $LABEL tests starting at $(date) ==="
 
-    npx playwright test -c openadmin/playwright.config.ts --project=tests ${SLAVE_PROJECT:-} --workers=1 --reporter=list,html,json
+    # the read-only specs on a worker per core of the server (E2E_CPUS from the baseline), the rest after them on one
+    npx playwright test -c openadmin/playwright.config.ts --project=tests-parallel ${SLAVE_PROJECT:-} --workers="${WORKERS:-${E2E_CPUS:-4}}" --reporter=list,html,json
     TEST_STATUS=$?
 
     echo "=== $LABEL tests finished at $(date) with exit code $TEST_STATUS ==="
