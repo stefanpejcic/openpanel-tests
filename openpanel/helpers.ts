@@ -288,17 +288,43 @@ export type MenuStyle = 'classic' | 'modern';
 export const AUTH_FILE = path.join(__dirname, '../.auth/session.json');
 // same login with the modern menu (menu_style cookie), used by the default projects
 export const AUTH_FILE_MODERN = path.join(__dirname, '../.auth/session-modern.json');
+// the serial specs' own account, see SERIAL_ACCOUNT
+export const AUTH_FILE_SERIAL = path.join(__dirname, '../.auth/session-serial.json');
+
+// tests/serial/ changes things account-wide (stops containers, restarts mysql, switches the language...); with
+// SERIAL_USERNAME set (e2e-baseline.sh makes that account and prints it for .env) those specs log in to it and run
+// next to the parallel ones, without it they share PANEL_USERNAME and run after them
+export const SERIAL_ACCOUNT = !!process.env.SERIAL_USERNAME;
+// the serial account has its own domain, a domain can only be on one account
+export const SERIAL_DOMAIN = 'serial.tests.openpanel.org';
+
+export type Account = { username: string; password: string };
+export function serialAccount(): Account {
+  return {
+    username: process.env.SERIAL_USERNAME || process.env.PANEL_USERNAME!,
+    password: process.env.SERIAL_PASSWORD || process.env.PANEL_PASSWORD!,
+  };
+}
+export function mainAccount(): Account {
+  return { username: process.env.PANEL_USERNAME!, password: process.env.PANEL_PASSWORD! };
+}
+// the account of the project the current test runs in (metadata.account in playwright.config.ts)
+export function panelAccount(): Account {
+  let serial = false;
+  try { serial = test.info().project.metadata?.account === 'serial'; } catch { /* outside a test */ }
+  return serial ? serialAccount() : mainAccount();
+}
 
 // logs in with the menu style pinned and saves the session, used by auth.setup.ts and by specs that end every session
-export async function saveLogin(browser: Browser, style: MenuStyle, file: string) {
+export async function saveLogin(browser: Browser, style: MenuStyle, file: string, account: Account = mainAccount()) {
   const BASE_URL = process.env.BASE_URL!;
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   // pin the menu style, so the admin's default menu_style can't change what a project tests
   await context.addCookies([{ name: 'menu_style', value: style, url: BASE_URL }]);
   const page = await context.newPage();
   await page.goto(`${BASE_URL}/login`);
-  await page.getByRole('textbox', { name: 'Username' }).fill(process.env.PANEL_USERNAME!);
-  await page.getByRole('textbox', { name: 'Password' }).fill(process.env.PANEL_PASSWORD!);
+  await page.getByRole('textbox', { name: 'Username' }).fill(account.username);
+  await page.getByRole('textbox', { name: 'Password' }).fill(account.password);
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await expect(page).toHaveURL(/.*dashboard/);
   // a fresh account gets the setup wizard and tour over the dashboard, which blocks clicks in every spec

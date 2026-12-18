@@ -17,6 +17,12 @@ if (!BASE_URL) {
 }
 
 const SESSION_MODERN = '.auth/session-modern.json';
+const SESSION_SERIAL = '.auth/session-serial.json';
+// with a second account (SERIAL_USERNAME) tests/serial/ runs on it next to the parallel projects, without one it
+// shares the account and runs after them, as the setup's teardown (so also when some parallel tests failed)
+const SERIAL_ACCOUNT = !!process.env.SERIAL_USERNAME;
+// the activity log spec reads what the parallel specs did, so it stays on their account, last
+const ACTIVITY_SPEC = /zz-activity_log\.spec\.ts$/;
 
 // since OpenPanel#1253 an account runs one install at a time, a second one fails with "another installation is already in progress"
 const INSTALLER_SPECS = /[\\/](drupal|joomla|matomo|mediawiki|moodle|nextcloud|opencart|prestashop|wordpress|website_builder|java|nodejs|python|ruby|flarum|phpbb|dokuwiki|ojs|sofawiki|tinyfilemanager|tinyphotogallery|dotnet|php_app)\.spec\.ts$/;
@@ -47,8 +53,13 @@ export default defineConfig({
     {
       name: 'setup',
       testMatch: /auth\.setup\.ts/,
-      teardown: 'serial',
+      teardown: SERIAL_ACCOUNT ? 'activity' : 'serial',
       metadata: { menuStyle: 'modern' },
+    },
+    {
+      name: 'setup-serial',
+      testMatch: /auth\.setup\.ts/,
+      metadata: { menuStyle: 'modern', account: 'serial' },
     },
     // login only: no SUITE_DOMAINS and no serial teardown, for checks on a fresh server (opencli/os_install.sh)
     {
@@ -84,6 +95,18 @@ export default defineConfig({
       name: 'serial',
       testDir: './tests/serial',
       testMatch: /.*\.spec\.ts/,
+      ...(SERIAL_ACCOUNT ? { testIgnore: ACTIVITY_SPEC, dependencies: ['setup-serial'] } : {}),
+      workers: 1,
+      metadata: SERIAL_ACCOUNT ? { menuStyle: 'modern', account: 'serial' } : { menuStyle: 'modern' },
+      use: {
+        storageState: SERIAL_ACCOUNT ? SESSION_SERIAL : SESSION_MODERN,
+      },
+    },
+    // the setup's teardown with a serial account: the activity log of the parallel account, after everything on it
+    {
+      name: 'activity',
+      testDir: './tests/serial',
+      testMatch: SERIAL_ACCOUNT ? ACTIVITY_SPEC : /^$/,
       workers: 1,
       metadata: { menuStyle: 'modern' },
       use: {

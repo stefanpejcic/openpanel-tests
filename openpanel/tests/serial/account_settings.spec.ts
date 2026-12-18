@@ -1,8 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
-import { AUTH_FILE, AUTH_FILE_MODERN, saveLogin } from '../../helpers';
+import { AUTH_FILE, AUTH_FILE_MODERN, AUTH_FILE_SERIAL, SERIAL_ACCOUNT, saveLogin, serialAccount } from '../../helpers';
 
-const USERNAME = process.env.PANEL_USERNAME!;
-const PASSWORD = process.env.PANEL_PASSWORD!;
+const { username: USERNAME, password: PASSWORD } = serialAccount();
 
 async function login(page: Page, password: string) {
   await page.goto('/login');
@@ -68,9 +67,13 @@ test.describe('password', () => {
       if (/\/login/.test(page.url())) await login(page, newPassword);
       await setPassword(page, PASSWORD);
 
-      // the saved logins the other specs start from were ended too
-      await saveLogin(browser, 'classic', AUTH_FILE);
-      await saveLogin(browser, 'modern', AUTH_FILE_MODERN);
+      // the saved logins the other specs start from were ended too, on its own account only the serial one
+      if (SERIAL_ACCOUNT) {
+        await saveLogin(browser, 'modern', AUTH_FILE_SERIAL, serialAccount());
+      } else {
+        await saveLogin(browser, 'classic', AUTH_FILE);
+        await saveLogin(browser, 'modern', AUTH_FILE_MODERN);
+      }
     }
   });
 });

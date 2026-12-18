@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
 import { apiClient, panelFetch } from '../lib/panel';
+import { SERIAL_DOMAIN } from '../../helpers';
 
 // Snuffleupagus per PHP version (/php/snuffleupagus), serial since turning it on recreates that version's php-fpm container
 
@@ -129,7 +130,7 @@ test('bad versions and actions are refused', async ({ page }) => {
 
 test('site manager card data for a domain', async ({ page }) => {
   test.skip(!available, 'not available');
-  const r = await panelFetch(page, 'GET', '/php/snuffleupagus/site?domain=php.tests.openpanel.org');
+  const r = await panelFetch(page, 'GET', `/php/snuffleupagus/site?domain=${SERIAL_DOMAIN}`);
   expect([200, 404]).toContain(r.status);
   const other = await panelFetch(page, 'GET', '/php/snuffleupagus/site?domain=definitely-not-owned-domain.example');
   expect(other.status).not.toBe(200);

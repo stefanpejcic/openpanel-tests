@@ -1,9 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { generate } from 'otplib';
-import { confirmDialog, withProjectPage } from '../../helpers';
+import { confirmDialog, serialAccount, withProjectPage } from '../../helpers';
 
-const USERNAME = process.env.PANEL_USERNAME;
-const PASSWORD = process.env.PANEL_PASSWORD;
+const { username: USERNAME, password: PASSWORD } = serialAccount();
 
 // left enabled, every login after this spec would stop at the 2FA prompt
 test.afterAll(async ({ browser }, testInfo) => {

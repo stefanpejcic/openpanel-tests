@@ -7,7 +7,8 @@
 # The admin suite turns modules off and recreates accounts, so whatever it
 # leaves behind must not decide whether the user panel suite passes.
 #   - every module of the default feature set is enabled (missing ones added, nothing turned off)
-#   - the test account is on the "Developer plus" plan, made again from scratch when a password was given
+#   - the test account is on the "Developer plus" plan, made again from scratch when a password was given,
+#     the same for a second account the serial specs run on (SERIAL_USERNAME, default <username>2), printed for .env
 #   - a new random SSH user, folder and key for the backup restore test, printed as BACKUP_SSH_* lines for .env
 
 set -u
@@ -16,6 +17,8 @@ CONF=/etc/openpanel/openpanel/conf/openpanel.config
 FEATURES=/etc/openpanel/openpanel/features/default.txt
 PLAN="Developer plus"
 USER_NAME="${PANEL_USERNAME:-testinguser}"
+# a second account for the serial specs, same password
+SERIAL_NAME="${SERIAL_USERNAME:-${USER_NAME}2}"
 restart=0
 
 if [ -s "$FEATURES" ] && [ -f "$CONF" ]; then
@@ -40,6 +43,7 @@ fi
 # user (SUSPENDED_<ts>_name) too. Prints "<username>\t<suspended 0|1>\t<plan>", nothing when the user doesn't exist
 # or the list can't be read
 find_user() {
+    local who="$1"
     opencli user-list --json 2>/dev/null </dev/null | python3 -c "
 import sys, json
 raw = sys.stdin.read()
@@ -49,46 +53,56 @@ except Exception:
     sys.exit(0)
 for u in data:
     name = u.get('username', '')
-    if name == '$USER_NAME' or (name.startswith('SUSPENDED_') and name.endswith('_$USER_NAME')):
+    if name == '$who' or (name.startswith('SUSPENDED_') and name.endswith('_$who')):
         print('%s\t%d\t%s' % (name, bool(u.get('suspended')), (u.get('package') or {}).get('name', '')))
         break
 " 2>/dev/null
 }
 
-found=$(find_user)
-# right after the deploy step recreates the panel the list came back empty and user-add said "already taken", the system user says the account is there
-for _ in $(seq 1 12); do
-    [ -n "$found" ] && break
-    id "$USER_NAME" >/dev/null 2>&1 || break
-    sleep 5
-    found=$(find_user)
-done
+# reset_account <username> <email>: made again from scratch when a password was given, else unsuspended and moved to the plan
+reset_account() {
+    local USER_NAME="$1" EMAIL="$2" found user_row name plan
+    found=$(find_user "$USER_NAME")
+    # right after the deploy step recreates the panel the list came back empty and user-add said "already taken", the system user says the account is there
+    for _ in $(seq 1 12); do
+        [ -n "$found" ] && break
+        id "$USER_NAME" >/dev/null 2>&1 || break
+        sleep 5
+        found=$(find_user "$USER_NAME")
+    done
 
-# leftovers of earlier runs (databases, domains, apps, crons, backups) make failures hard to tell apart, so with a password the account is made again
-if [ -n "${PANEL_PASSWORD:-}" ] && { [ -n "$found" ] || id "$USER_NAME" >/dev/null 2>&1; }; then
-    name="${found%%$'\t'*}"
-    echo "deleting ${name:-$USER_NAME}, the suite starts from an empty account"
-    opencli user-delete "${name:-$USER_NAME}" -y </dev/null
-    found=""
-fi
-user_row="${found#*$'\t'}"
-[ -z "$found" ] && user_row=""
+    # leftovers of earlier runs (databases, domains, apps, crons, backups) make failures hard to tell apart, so with a password the account is made again
+    if [ -n "${PANEL_PASSWORD:-}" ] && { [ -n "$found" ] || id "$USER_NAME" >/dev/null 2>&1; }; then
+        name="${found%%$'\t'*}"
+        echo "deleting ${name:-$USER_NAME}, the suite starts from an empty account"
+        opencli user-delete "${name:-$USER_NAME}" -y </dev/null
+        found=""
+    fi
+    user_row="${found#*$'\t'}"
+    [ -z "$found" ] && user_row=""
 
-if [ -n "$user_row" ]; then
-    plan="${user_row#*$'\t'}"
-    if [ "${user_row%%$'\t'*}" = "1" ]; then
-        echo "unsuspending $USER_NAME"
-        opencli user-unsuspend "$USER_NAME"
+    if [ -n "$user_row" ]; then
+        plan="${user_row#*$'\t'}"
+        if [ "${user_row%%$'\t'*}" = "1" ]; then
+            echo "unsuspending $USER_NAME"
+            opencli user-unsuspend "$USER_NAME"
+        fi
+        if [ "$plan" != "$PLAN" ]; then
+            echo "moving $USER_NAME from '$plan' to '$PLAN'"
+            opencli user-change_plan "$USER_NAME" "$PLAN"
+        fi
+    elif [ -n "${PANEL_PASSWORD:-}" ]; then
+        echo "creating $USER_NAME on '$PLAN'"
+        opencli user-add "$USER_NAME" "$PANEL_PASSWORD" "$EMAIL" "$PLAN" </dev/null
+    else
+        echo "$USER_NAME doesn't exist and no password was given, the suite's setup has to create it"
     fi
-    if [ "$plan" != "$PLAN" ]; then
-        echo "moving $USER_NAME from '$plan' to '$PLAN'"
-        opencli user-change_plan "$USER_NAME" "$PLAN"
-    fi
-elif [ -n "${PANEL_PASSWORD:-}" ]; then
-    echo "creating $USER_NAME on '$PLAN'"
-    opencli user-add "$USER_NAME" "$PANEL_PASSWORD" "${PANEL_EMAIL:-$USER_NAME@example.com}" "$PLAN" </dev/null
-else
-    echo "$USER_NAME doesn't exist and no password was given, the suite's setup has to create it"
+}
+
+reset_account "$USER_NAME" "${PANEL_EMAIL:-$USER_NAME@example.com}"
+# the serial specs (tests/serial/) change things account-wide, on their own account they run next to the parallel ones
+if [ -n "${PANEL_PASSWORD:-}" ]; then
+    reset_account "$SERIAL_NAME" "$SERIAL_NAME@example.com"
 fi
 
 # the admin suite stops the FTP server and switches IMAP off and back on, a run killed in between
@@ -176,6 +190,9 @@ fi
 
 # SSH DESTINATION FOR THE BACKUP RESTORE TESTS: a new random user and folder on this server on every run,
 # the BACKUP_SSH_* lines printed at the end go into the suite's .env
+# the backup restore spec is serial, so its key goes into the serial account
+BK_ACCOUNT="$USER_NAME"
+id "$SERIAL_NAME" >/dev/null 2>&1 && BK_ACCOUNT="$SERIAL_NAME"
 BASE_URL=$(opencli user-login "$USER_NAME" 2>/dev/null | sed -E 's#(https?://[^/]+).*#\1#')
 # the panel's hostname is used: the account's containers reach the server through container_hosts, the panel through dns
 BK_HOST=$(echo "$BASE_URL" | sed -E 's#https?://([^/:]+).*#\1#')
@@ -184,13 +201,13 @@ BK_PORT=$(sshd -T 2>/dev/null | awk '$1=="port"{print $2; exit}'); BK_PORT=${BK_
 for old in $(grep -oE '^opbk[a-z0-9]{8}:' /etc/passwd | tr -d :); do
   pkill -u "$old" 2>/dev/null; userdel -r "$old" 2>/dev/null && echo "BACKUP SSH: removed $old from an earlier run"
 done
-rm -f /home/$USER_NAME/docker-data/volumes/${USER_NAME}_html_data/_data/.backup_*_id_ed25519
+rm -f /home/$BK_ACCOUNT/docker-data/volumes/${USER_NAME}_html_data/_data/.backup_*_id_ed25519
 BK_USER="opbk$(tr -dc a-z0-9 </dev/urandom | head -c 8)"
 BK_HOME="/var/lib/$BK_USER"
 BK_PATH="$BK_HOME/backups_$(tr -dc a-z0-9 </dev/urandom | head -c 8)"
 # the panel only reads the key from the top of the account's web root, outside every domain's docroot so it's never served
 BK_KEY_NAME=".backup_$(tr -dc a-z0-9 </dev/urandom | head -c 8)_id_ed25519"
-HTML_DATA="/home/$USER_NAME/docker-data/volumes/${USER_NAME}_html_data/_data"
+HTML_DATA="/home/$BK_ACCOUNT/docker-data/volumes/${USER_NAME}_html_data/_data"
 BK_OK=1
 if [[ "$BK_HOST" =~ ^[0-9.]+$ ]]; then
   echo "BACKUP SSH: the panel is reached by an ip, the backup tests need a hostname, skipped"; BK_OK=0
@@ -210,19 +227,19 @@ if [ "$BK_OK" = 1 ]; then
     echo "BACKUP SSH: sshd has AllowUsers/AllowGroups, add $BK_USER there or the backup tests fail"
   fi
   # the hostname has to be in the hosts file of the account's containers, else they'd look it up in dns and get the public ip, which pasta keeps inside the container
-  grep -qw "$BK_HOST" /etc/openpanel/docker/container_hosts 2>/dev/null || opencli docker-hosts --apply "$USER_NAME" </dev/null >/dev/null 2>&1
+  grep -qw "$BK_HOST" /etc/openpanel/docker/container_hosts 2>/dev/null || opencli docker-hosts --apply "$BK_ACCOUNT" </dev/null >/dev/null 2>&1
   # the same way the backup container will connect: the key from here and from inside a container of the account
   if ! ssh -q -i "$HTML_DATA/$BK_KEY_NAME" -p "$BK_PORT" -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$BK_USER@$BK_HOST" true </dev/null; then
     echo "BACKUP SSH: $BK_USER@$BK_HOST:$BK_PORT refused the key"; BK_OK=0
   fi
   # inside the containers the name is what container_hosts says, try that address from the netns of a running container of the account
   BK_ADDR=$(awk -v h="$BK_HOST" '{for(i=2;i<=NF;i++) if($i==h){print $1; exit}}' /etc/openpanel/docker/container_hosts 2>/dev/null)
-  BK_UID=$(id -u "$USER_NAME")
+  BK_UID=$(id -u "$BK_ACCOUNT")
   BK_PID=$(CONTAINER_HOST="unix:///run/user/$BK_UID/podman/podman.sock" podman --remote ps --format '{{.Pid}}' 2>/dev/null | awk '$1>0{print; exit}')
   if [ -z "$BK_ADDR" ]; then
     echo "BACKUP SSH: $BK_HOST is not in /etc/openpanel/docker/container_hosts, the backup container would get the public ip from dns"; BK_OK=0
   elif [ -z "$BK_PID" ]; then
-    echo "BACKUP SSH: no running container of $USER_NAME to test from, $BK_HOST -> $BK_ADDR:$BK_PORT not checked"
+    echo "BACKUP SSH: no running container of $BK_ACCOUNT to test from, $BK_HOST -> $BK_ADDR:$BK_PORT not checked"
   elif ! nsenter --net="/proc/$BK_PID/ns/net" timeout 5 bash -c "</dev/tcp/$BK_ADDR/$BK_PORT" </dev/null 2>/dev/null; then
     echo "BACKUP SSH: $BK_ADDR:$BK_PORT ($BK_HOST) can't be reached from the account's containers"; BK_OK=0
   fi
@@ -237,5 +254,7 @@ fi
 
 # the suite sizes its workers by the cores of the server the panel runs on, not the machine running Playwright
 echo "E2E_CPUS=$(nproc)"
+# the account the serial specs log in to, with PANEL_PASSWORD
+id "$SERIAL_NAME" >/dev/null 2>&1 && echo "SERIAL_USERNAME=$SERIAL_NAME"
 
 echo "baseline ready"

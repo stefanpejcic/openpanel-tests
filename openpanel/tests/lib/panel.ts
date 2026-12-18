@@ -1,4 +1,5 @@
 import { expect, request, type APIRequestContext, type Page } from '@playwright/test';
+import { panelAccount } from '../../helpers';
 
 // shared bits for the specs in tests/, kept here since ../helpers.ts is for suite-wide setup
 
@@ -92,11 +93,12 @@ export async function waitForSite(page: Page, url: string, expectText?: RegExp, 
   await expect(page.locator('body')).not.toContainText(/internal server error|fatal error|whoops/i);
 }
 
-// an api client with a fresh bearer token from /api/login, dispose it when done
+// an api client with a fresh bearer token from /api/login for the current project's account, dispose it when done
 export async function apiClient(): Promise<APIRequestContext> {
   const base = process.env.BASE_URL!;
   const anon = await request.newContext({ baseURL: base, ignoreHTTPSErrors: true });
-  const res = await anon.post('/api/login', { data: { username: process.env.PANEL_USERNAME, password: process.env.PANEL_PASSWORD } });
+  const { username, password } = panelAccount();
+  const res = await anon.post('/api/login', { data: { username, password } });
   expect(res.status(), 'POST /api/login').toBe(200);
   const { token } = await res.json();
   await anon.dispose();

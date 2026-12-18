@@ -58,7 +58,12 @@ else
   {
     echo "=== $LABEL tests starting at $(date) ==="
 
-    npx playwright test -c openpanel/playwright.config.ts --project=tests --project=installers --workers="${WORKERS:-${E2E_CPUS:-4}}" --reporter=list,html,json
+    # with a second account (SERIAL_USERNAME from the baseline) tests/serial/ runs on it right away next to the others,
+    # on one extra worker; without it the serial project runs afterwards as the setup's teardown
+    PROJECTS=(--project=tests --project=installers)
+    N="${WORKERS:-${E2E_CPUS:-4}}"
+    if [ -n "${SERIAL_USERNAME:-}" ]; then PROJECTS+=(--project=serial); N=$((N + 1)); fi
+    npx playwright test -c openpanel/playwright.config.ts "${PROJECTS[@]}" --workers="$N" --reporter=list,html,json
     TEST_STATUS=$?
 
     echo "=== $LABEL tests finished at $(date) with exit code $TEST_STATUS ==="

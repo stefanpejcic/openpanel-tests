@@ -1,9 +1,9 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { bulkRun, bulkSelectAllAndClear, bulkSelectKeys, ensureDomains } from '../../helpers';
+import { SERIAL_DOMAIN, bulkRun, bulkSelectAllAndClear, bulkSelectKeys, ensureDomains } from '../../helpers';
 
 // the webserver page check needs at least one domain on the account
 test.beforeAll(async ({ browser }, testInfo) => {
-  await ensureDomains(browser, testInfo, 'shared.tests.openpanel.org');
+  await ensureDomains(browser, testInfo, SERIAL_DOMAIN);
 });
 
 // ─────────────────────────────────────────────

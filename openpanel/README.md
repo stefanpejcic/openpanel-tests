@@ -48,7 +48,9 @@ cd /root/playwright-test && npx playwright test -c openpanel/playwright.config.t
 - Specs that change something for the whole account (add/delete domains,
   stop all containers, block the runner's IP, restart the webserver or MySQL,
   switch PHP versions, end every session, switch the UI language, enable 2FA...) live
-  in `tests/serial/`. They run one at a time after the parallel ones, as the
+  in `tests/serial/`. With `SERIAL_USERNAME` in `.env` (`e2e-baseline.sh` makes that second account, same
+  password, and prints the line) they run on it, one at a time, right next to the parallel ones; without it
+  they share the account and run one at a time after the parallel ones, as the
   `serial` project (the setup project's teardown, so it runs even when some
   parallel tests failed). Each one puts back what it changed.
 - `tests` uses the modern menu (the default). The classic menu is still there as

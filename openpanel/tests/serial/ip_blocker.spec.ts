@@ -1,7 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
-import { ensureDomains, withProjectPage } from '../../helpers';
+import { SERIAL_DOMAIN, ensureDomains, withProjectPage } from '../../helpers';
 
-const DOMAIN = 'shared.tests.openpanel.org';
+const DOMAIN = SERIAL_DOMAIN;
 
 test.beforeAll(async ({ browser }, testInfo) => {
   await ensureDomains(browser, testInfo, DOMAIN);
