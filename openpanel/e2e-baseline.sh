@@ -37,8 +37,10 @@ fi
 
 # parsed instead of grepped: the grep missed an existing user (#1485: "creating testinguser" -> "already taken"),
 # so the plan was never checked. Skips anything printed before the JSON and matches a suspended
-# user (SUSPENDED_<ts>_name) too. Prints "<suspended 0|1>\t<plan>", nothing when the user doesn't exist.
-user_row=$(opencli user-list --json 2>/dev/null | python3 -c "
+# user (SUSPENDED_<ts>_name) too. Prints "<username>\t<suspended 0|1>\t<plan>", nothing when the user doesn't exist
+# or the list can't be read
+find_user() {
+    opencli user-list --json 2>/dev/null </dev/null | python3 -c "
 import sys, json
 raw = sys.stdin.read()
 try:
@@ -48,23 +50,29 @@ except Exception:
 for u in data:
     name = u.get('username', '')
     if name == '$USER_NAME' or (name.startswith('SUSPENDED_') and name.endswith('_$USER_NAME')):
-        print('%d\t%s' % (bool(u.get('suspended')), (u.get('package') or {}).get('name', '')))
+        print('%s\t%d\t%s' % (name, bool(u.get('suspended')), (u.get('package') or {}).get('name', '')))
         break
-" 2>/dev/null)
+" 2>/dev/null
+}
+
+found=$(find_user)
+# right after the deploy step recreates the panel the list came back empty and user-add said "already taken", the system user says the account is there
+for _ in $(seq 1 12); do
+    [ -n "$found" ] && break
+    id "$USER_NAME" >/dev/null 2>&1 || break
+    sleep 5
+    found=$(find_user)
+done
 
 # leftovers of earlier runs (databases, domains, apps, crons, backups) make failures hard to tell apart, so with a password the account is made again
-if [ -n "$user_row" ] && [ -n "${PANEL_PASSWORD:-}" ]; then
-    echo "deleting $USER_NAME, the suite starts from an empty account"
-    opencli user-delete "$(opencli user-list --json 2>/dev/null | python3 -c "
-import sys, json
-raw = sys.stdin.read()
-for u in json.loads(raw[raw.index('{'):])['data']:
-    n = u.get('username', '')
-    if n == '$USER_NAME' or (n.startswith('SUSPENDED_') and n.endswith('_$USER_NAME')):
-        print(n); break
-" 2>/dev/null)" -y </dev/null
-    user_row=""
+if [ -n "${PANEL_PASSWORD:-}" ] && { [ -n "$found" ] || id "$USER_NAME" >/dev/null 2>&1; }; then
+    name="${found%%$'\t'*}"
+    echo "deleting ${name:-$USER_NAME}, the suite starts from an empty account"
+    opencli user-delete "${name:-$USER_NAME}" -y </dev/null
+    found=""
 fi
+user_row="${found#*$'\t'}"
+[ -z "$found" ] && user_row=""
 
 if [ -n "$user_row" ]; then
     plan="${user_row#*$'\t'}"
