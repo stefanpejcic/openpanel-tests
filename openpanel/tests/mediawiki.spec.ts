@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openSiteTab } from '../site-tabs';
+import { cmsSharedTests } from './lib/cms';
 import { ensureDomainPhp, ensureDomains, runInstaller } from '../helpers';
 
 const DOMAIN = 'mediawiki.tests.openpanel.org';
