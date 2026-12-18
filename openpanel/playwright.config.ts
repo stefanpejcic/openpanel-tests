@@ -67,15 +67,17 @@ export default defineConfig({
       testMatch: /auth\.setup\.ts/,
       metadata: { menuStyle: 'modern', loginOnly: true },
     },
+    // Playwright hands out spec files in the order of these projects: serial and installers (each capped by its own
+    // workers) come first, so they start right after their setup instead of after the whole queue of parallel specs
     {
-      name: 'tests',
-      testDir: './tests',
+      name: 'serial',
+      testDir: './tests/serial',
       testMatch: /.*\.spec\.ts/,
-      testIgnore: [/[\\/]serial[\\/]/, INSTALLER_SPECS],
-      dependencies: ['setup'],
-      metadata: { menuStyle: 'modern' },
+      ...(SERIAL_ACCOUNT ? { testIgnore: ACTIVITY_SPEC, dependencies: ['setup-serial'] } : {}),
+      workers: 1,
+      metadata: SERIAL_ACCOUNT ? { menuStyle: 'modern', account: 'serial' } : { menuStyle: 'modern' },
       use: {
-        storageState: SESSION_MODERN,
+        storageState: SERIAL_ACCOUNT ? SESSION_SERIAL : SESSION_MODERN,
       },
     },
     // installers next to the parallel tests: the panel runs several installs of an account at once (each locks only
@@ -92,14 +94,14 @@ export default defineConfig({
       },
     },
     {
-      name: 'serial',
-      testDir: './tests/serial',
+      name: 'tests',
+      testDir: './tests',
       testMatch: /.*\.spec\.ts/,
-      ...(SERIAL_ACCOUNT ? { testIgnore: ACTIVITY_SPEC, dependencies: ['setup-serial'] } : {}),
-      workers: 1,
-      metadata: SERIAL_ACCOUNT ? { menuStyle: 'modern', account: 'serial' } : { menuStyle: 'modern' },
+      testIgnore: [/[\\/]serial[\\/]/, INSTALLER_SPECS],
+      dependencies: ['setup'],
+      metadata: { menuStyle: 'modern' },
       use: {
-        storageState: SERIAL_ACCOUNT ? SESSION_SERIAL : SESSION_MODERN,
+        storageState: SESSION_MODERN,
       },
     },
     // the setup's teardown with a serial account: the activity log of the parallel account, after everything on it
