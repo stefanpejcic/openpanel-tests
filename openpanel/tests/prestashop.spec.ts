@@ -1,12 +1,14 @@
 import { test, expect } from '@playwright/test';
 import { openSiteTab } from '../site-tabs';
 import { cmsSharedTests } from './lib/cms';
-import { ensureDomains, runInstaller } from '../helpers';
+import { ensureDomainPhp, ensureDomains, runInstaller } from '../helpers';
 
 const DOMAIN = 'prestashop.tests.openpanel.org';
 
 test.beforeAll(async ({ browser }, testInfo) => {
   await ensureDomains(browser, testInfo, DOMAIN);
+  // PrestaShop 8 runs on PHP 8.1 at most
+  await ensureDomainPhp(browser, testInfo, DOMAIN, '8.1');
 });
 
 const ADMIN_EMAIL = `admin@${DOMAIN}`;
