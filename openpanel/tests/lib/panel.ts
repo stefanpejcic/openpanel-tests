@@ -39,7 +39,7 @@ export async function panelFetch(
 // a file in the account's website files, through the file manager's own editor endpoint
 export async function writeFile(page: Page, filePath: string, content: string) {
   await page.goto(`/file-manager/edit-file/${filePath}?editor=text&new=true`);
-  await page.locator('#editor-text').fill(content);
+  await page.locator('#editor-text').fill(content, { timeout: 20_000 });
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(/saved successfully/i).first()).toBeVisible();
 }

@@ -1,8 +1,8 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { appBackupTests } from './lib/apps';
 import { openSiteTab } from '../site-tabs';
 import { ensureDomains, expectInstallSuccess } from '../helpers';
-import { waitForSite, writeFile } from './lib/panel';
+import { panelFetch, waitForSite, writeFile } from './lib/panel';
 
 const DOMAIN = 'dotnet.tests.openpanel.org';
 const APP_NAME = 'dotnetaplikacija';
@@ -12,6 +12,19 @@ const PROGRAM = `var app = WebApplication.CreateBuilder(args).Build();
 app.MapGet("/", () => "Hello World from .NET " + Environment.Version);
 app.Run("http://0.0.0.0:8080");
 `;
+
+// the editor doesn't create .cs and .csproj files, so write a txt and rename it
+async function writeSource(page: Page, name: string, content: string) {
+  const tmp = `${name}.txt`;
+  await writeFile(page, `${DOMAIN}/${tmp}`, content);
+  // left over from an earlier run
+  const q = new URLSearchParams({ path_param: DOMAIN, mode: 'permanent', filename: name, item_type: 'file' });
+  await panelFetch(page, 'DELETE', `/file-manager/delete?${q}`);
+  const r = await panelFetch(page, 'POST', '/file-manager/rename', { old_name: tmp, new_name: name, path_param: DOMAIN }, { form: true });
+  expect(r.status, r.text).toBe(200);
+  await page.goto(`/files/${DOMAIN}`);
+  await expect(page.locator(`#filemanager_table tbody tr[data-file="${name}"]`)).toBeVisible();
+}
 
 test.describe.configure({ mode: 'serial' });
 
@@ -31,14 +44,14 @@ test.describe('.NET autoinstaller', () => {
     const version = await page.locator('#version').inputValue();
     const channel = version.match(/^\d+\.0/)?.[0];
     expect(channel, `version ${version}`).toBeTruthy();
-    await writeFile(page, `${DOMAIN}/App.csproj`, `<Project Sdk="Microsoft.NET.Sdk.Web">
+    await writeSource(page, 'App.csproj', `<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net${channel}</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 </Project>
 `);
-    await writeFile(page, `${DOMAIN}/Program.cs`, PROGRAM);
+    await writeSource(page, 'Program.cs', PROGRAM);
 
     await page.goto('/dotnet/install');
     await expect.poll(() => page.locator('#version option').count(), { timeout: 30_000 }).toBeGreaterThan(0);
