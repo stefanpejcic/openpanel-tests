@@ -60,6 +60,10 @@ test.describe('Moodle autoinstaller', () => {
 
   // NOTE: Moodle manager has no "Login as Admin" button (no one-time-login link support).
 
+
+  // cache, logs, maintenance, backups... the routes every cms app shares
+  cmsSharedTests('moodle', DOMAIN, ['cache', 'logs', 'maintenance', 'backups', 'clone']);
+
   test('4. remove app', async ({ page }) => {
     await page.goto(`/website?domain=${DOMAIN}`);
     await openSiteTab(page, 'remove');

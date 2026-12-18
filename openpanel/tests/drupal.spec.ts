@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openSiteTab } from '../site-tabs';
+import { cmsSharedTests } from './lib/cms';
 import { ensureDomains, runInstaller } from '../helpers';
 
 const DOMAIN = 'drupal.tests.openpanel.org';
@@ -58,6 +59,10 @@ test.describe('Drupal autoinstaller', () => {
 
     console.log('drupal admin login link generation is working');
   });
+
+
+  // cache, logs, maintenance, backups... the routes every cms app shares
+  cmsSharedTests('drupal', DOMAIN, ['cache', 'logs', 'maintenance', 'backups', 'clone']);
 
   test('5. remove app', async ({ page }) => {
     await page.goto(`/website?domain=${DOMAIN}`);

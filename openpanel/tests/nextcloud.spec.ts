@@ -66,6 +66,10 @@ test.describe('Nextcloud autoinstaller', () => {
     console.log('nextcloud admin login link generation is working');
   });
 
+
+  // cache, logs, maintenance, backups... the routes every cms app shares
+  cmsSharedTests('nextcloud', DOMAIN, ['cache', 'logs', 'versions', 'maintenance', 'backups', 'clone']);
+
   test('5. remove app', async ({ page }) => {
     await page.goto(`/website?domain=${DOMAIN}`);
     await openSiteTab(page, 'remove');

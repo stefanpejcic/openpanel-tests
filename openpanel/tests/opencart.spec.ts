@@ -65,6 +65,10 @@ test.describe('OpenCart autoinstaller', () => {
     console.log('opencart admin login link generation is working');
   });
 
+
+  // cache, logs, maintenance, backups... the routes every cms app shares
+  cmsSharedTests('opencart', DOMAIN, ['cache', 'logs', 'maintenance', 'backups', 'clone']);
+
   test('5. remove app', async ({ page }) => {
     await page.goto(`/website?domain=${DOMAIN}`);
     await openSiteTab(page, 'remove');

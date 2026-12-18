@@ -67,6 +67,10 @@ test.describe('MediaWiki autoinstaller', () => {
     console.log('mediawiki admin login link generation is working');
   });
 
+
+  // cache, logs, maintenance, backups... the routes every cms app shares
+  cmsSharedTests('mediawiki', DOMAIN, ['logs', 'versions', 'backups', 'clone']);
+
   test('5. remove app', async ({ page }) => {
     await page.goto(`/website?domain=${DOMAIN}`);
     await openSiteTab(page, 'remove');

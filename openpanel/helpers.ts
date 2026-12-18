@@ -87,6 +87,16 @@ export const SUITE_DOMAINS = [
   'ruby.tests.openpanel.org',
   'nodejs.tests.openpanel.org',
   'python.tests.openpanel.org',
+  'extras.tests.openpanel.org',
+  'flarum.tests.openpanel.org',
+  'phpbb.tests.openpanel.org',
+  'dokuwiki.tests.openpanel.org',
+  'ojs.tests.openpanel.org',
+  'sofawiki.tests.openpanel.org',
+  'tinyfilemanager.tests.openpanel.org',
+  'tinyphotogallery.tests.openpanel.org',
+  'dotnet.tests.openpanel.org',
+  'phpapp.tests.openpanel.org',
 ];
 
 // adds the domain unless the account already has it
