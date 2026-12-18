@@ -295,8 +295,9 @@ export const AUTH_FILE_SERIAL = path.join(__dirname, '../.auth/session-serial.js
 // SERIAL_USERNAME set (e2e-baseline.sh makes that account and prints it for .env) those specs log in to it and run
 // next to the parallel ones, without it they share PANEL_USERNAME and run after them
 export const SERIAL_ACCOUNT = !!process.env.SERIAL_USERNAME;
-// the serial account has its own domain, a domain can only be on one account
-export const SERIAL_DOMAIN = 'serial.tests.openpanel.org';
+// the serial account has its own domain, a domain can only be on one account; one whose certificate Caddy
+// already keeps, Let's Encrypt allows 50 new certificates a week for openpanel.org and the test runs use them up
+export const SERIAL_DOMAIN = 'bench.tests.openpanel.org';
 
 export type Account = { username: string; password: string };
 export function serialAccount(): Account {
