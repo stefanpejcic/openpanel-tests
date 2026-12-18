@@ -17,9 +17,17 @@ export function cmsSharedTests(slug: string, domain: string, features: CmsFeatur
 
   if (has('cache')) {
     test(`${slug}: clear cache`, async ({ page }) => {
+      test.setTimeout(2 * 60_000);
       await page.goto(`/website?domain=${domain}`);
-      const r = await panelFetch(page, 'POST', `/${slug}/cache?${site}`);
-      expect(r.status, r.text.slice(0, 500)).toBe(200);
+      let r = await panelFetch(page, 'POST', `/${slug}/cache?${site}`);
+      if (r.status === 500) {
+        // right after the install the app's own first cron can get in the way, seen on drupal
+        console.warn(`WARNING: ${slug} cache clear failed, trying once more: ${r.text.slice(-300)}`);
+        await page.waitForTimeout(20_000);
+        r = await panelFetch(page, 'POST', `/${slug}/cache?${site}`);
+      }
+      // the reason is at the end, after the warnings
+      expect(r.status, r.text.slice(-3000)).toBe(200);
       expect(r.json?.error).toBeFalsy();
       const other = await panelFetch(page, 'POST', `/${slug}/cache?domain=${NOT_MINE}&docroot=${encodeURIComponent(docroot)}`);
       expect(other.status).toBe(400);
