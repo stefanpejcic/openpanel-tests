@@ -1,33 +1,60 @@
+# OpenPanel security audit
 
-1. Neka agent vidi skill. Claude Code ne učitava security/SKILL.md sam od sebe. Najlakše je da ga kopiraš tamo gde ga traži:
+Checklist for pentesting OpenPanel (user panel, OpenAdmin, opencli) with an AI agent such as Claude Code.
 
+- [`SKILL.md`](SKILL.md) - what to test, category by category, and how to report it
+- [`references/panel-cve-watchlist.md`](references/panel-cve-watchlist.md) - CVEs from other hosting panels, used as hints for what to re-check in OpenPanel
+
+## 1. Make the skill visible to the agent
+
+Claude Code doesn't load `security/SKILL.md` on its own. Either copy it to where it looks for skills:
+
+```bash
 mkdir -p ~/openpanel-tests/.claude/skills/openpanel-security-audit
 cp -r ~/openpanel-tests/security/* ~/openpanel-tests/.claude/skills/openpanel-security-audit/
+```
 
-Ili ga samo uputi na fajl u promptu, kao u primeru ispod.
+or point the agent at the file in the prompt (see step 3).
 
-2. Izveštaji ne smeju u javni repo. Pre prvog pokretanja:
+## 2. Keep reports out of this repo
 
-echo "security/reports/" >> ~/openpanel-tests/.gitignore
+This repo is public. Reports with findings must never be committed before a fix is released:
 
-3. Prompt za novog agenta (pokreni claude u ~/openpanel-tests):
+```bash
+grep -qxF 'security/reports/' ~/openpanel-tests/.gitignore || echo 'security/reports/' >> ~/openpanel-tests/.gitignore
+```
 
-Pročitaj security/SKILL.md i security/references/panel-cve-watchlist.md i radi tačno po njima.
-Izvorni kod: ~/OpenPanel/openpanel (user panel), ~/openadmin, ~/opencli, ~/openpanel-configuration.
-Threat model: ~/OpenPanel/openpanel/THREAT-MODEL.md — svaki nalaz veži za invarijantu koju krši.
-Izveštaj i cleanup log piši u security/reports/<datum>/, ništa od toga ne commit-uj.
+## 3. Start the agent
 
-4. Pripremi za korak 0. Agent će odmah tražiti:
-- IP adresu i SSH pristup test serveru;
-- root ili OpenAdmin pristup;
-- URL panela;
-- verziju (opencli version);
-- potvrdu da je server tvoj i da je izolovana test mašina.
+Run `claude` in `~/openpanel-tests` and give it:
 
-Na serveru ne sme biti pravih klijenata. Za test naloge skill i dalje navodi pogrešnu sintaksu (opencli user-add <user> <password> <plan>); ispravno je opencli user-add <user> <pass> <email> '<plan>'. Agentu to napiši u prompt ili ispravi u skill-u.
+```
+Read security/SKILL.md and security/references/panel-cve-watchlist.md and follow them exactly.
+Source code: ~/OpenPanel/openpanel (user panel), ~/openadmin, ~/opencli, ~/openpanel-configuration.
+Threat model: ~/OpenPanel/openpanel/THREAT-MODEL.md - tie every finding to the invariant it breaks.
+Write the report and cleanup log to security/reports/<date>/ and don't commit any of it.
+```
 
-Iz moje provere vredi da agent uradi prvo:
-- Da li prazan secret fajl, koji internal/core/secret/secret.go prihvata kao ključ, omogućava falsifikovanje reset tokena ili sesija.
-- Kategorija 15 (CVE watch): u prethodnoj pretrazi NVD-a našao sam preko 100 novih CVE-ova iz 2025–2026, a nijedan još nije u watchlist-u. Najbliži tvojoj arhitekturi su oni iz Froxlor-a (symlink + chown -R kroz root cron), Hestia (vrednosti koje root kasnije obrađuje u redu poslova), Dokploy i Coolify (autorizacija websocket terminala, direktive u compose fajlovima).
+## 4. Have the test server ready
 
-Kad agent završi, javi ako hoćeš da prođemo kroz nalaze.
+The agent asks for these first (step 0 in `SKILL.md`):
+
+- IP and SSH access to the test server
+- root or OpenAdmin access
+- panel URL
+- OpenPanel version (`opencli version`)
+- confirmation that the server is yours and is an isolated test box
+
+Never run it against a server with real customers.
+
+Test accounts are created with:
+
+```bash
+opencli user-add <user> <password> <email> '<plan>'
+```
+
+`SKILL.md` still shows the old `opencli user-add <user> <password> <plan>` syntax, so tell the agent the right one.
+
+## Good first targets
+
+- Category 15 (CVE watch): the watchlist doesn't have the 2025-2026 CVEs yet. Closest to OpenPanel's design are Froxlor (symlinks + `chown -R` from a root cron), HestiaCP (values a root job later reads from a queue), and Dokploy / Coolify (websocket terminal authorization, compose file directives).
