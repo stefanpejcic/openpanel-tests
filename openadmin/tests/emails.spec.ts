@@ -482,6 +482,26 @@ test('emails reports page loads', async ({ page }) => {
   }).toPass();
 });
 
+// ─── Track delivery ──────────────────────────────────────────────────────────
+
+test('track delivery lists emails and filters them', async ({ page }) => {
+  const loaded = page.waitForResponse(r => r.url().includes('/emails/track/data'));
+  const res = await page.goto('/emails/track');
+  // the module is not on by default
+  test.skip(res?.status() !== 200 || !page.url().includes('/emails/track'), 'email_track is not enabled');
+  const body = await (await loaded).json();
+  expect(body.days).toBeGreaterThan(0);
+  const rows = page.locator('#email-track-table tr.cursor-pointer');
+  await expect(rows).toHaveCount(body.emails.length);
+
+  if (body.emails.length > 0) {
+    await rows.first().click();
+    await expect(page.locator('#email-track-table ol li').first()).toBeVisible();
+  }
+  await page.locator('#track-filter').fill("no-such'address");
+  await expect(page.getByText('No emails match these filters.')).toBeVisible();
+});
+
 // ─── Deliverability ──────────────────────────────────────────────────────────
 
 test('email deliverability checks spf, dkim and dmarc of every domain', async ({ page }) => {

@@ -67,6 +67,7 @@ const PAGES: Record<string, string> = {
   email_filters: '/emails/filter',
   email_import: '/emails/import',
   email_migrate: '/emails/migrate',
+  email_track: '/emails/track',
   webmail: '/webmail/',
   crons: '/cronjobs',
   info: '/server/info',
