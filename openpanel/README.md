@@ -20,6 +20,7 @@ Playwright end-to-end tests for the OpenPanel (user) panel.
    PANEL_USERNAME=
    PANEL_PASSWORD=
    ```
+3. For the backup restore test (`tests/serial/backups_ssh.spec.ts`) also add the `BACKUP_SSH_*` lines `prepare.sh` prints. Each run makes a new random SSH user, folder and key on the server, the account's backups go there over SSH. Without them that test is skipped.
 
 ## Run manually
 
