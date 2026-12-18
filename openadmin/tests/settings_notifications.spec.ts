@@ -112,7 +112,9 @@ test('thresholds, connection limits, email and SMTP settings are saved', async (
   const present: Record<string, string> = {};
   await page.goto('/settings/notifications');
   for (const [k, v] of Object.entries(values)) if (await page.locator(`[name="${k}"]:not([type="hidden"])`).count()) present[k] = v;
-  await save(page, present);
+  // the connection limits only show while the attack alert is on, an earlier test can leave it off, afterAll puts it back
+  const attack = page.locator('input[type="checkbox"][name="attack"]');
+  await save(page, { ...(await attack.count() ? { attack: true } : {}), ...present });
   await page.reload();
   for (const [k, v] of Object.entries(present)) await expect(page.locator(`[name="${k}"]:not([type="hidden"])`).first(), k).toHaveValue(v);
 });
