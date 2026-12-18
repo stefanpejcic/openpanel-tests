@@ -18,6 +18,13 @@ async function getDatabaseCount(page: Page): Promise<number> {
   return parseInt(match[1], 10);
 }
 
+// the panel restarts mysql before it answers, then mysqld needs a moment to take connections again;
+// /mysql/info checks that fresh on every call (no cache) and redirects to /mysql while mysql doesn't answer
+async function waitForMySQL(page: Page) {
+  await expect.poll(async () => (await page.request.get('/mysql/info', { maxRedirects: 0 }).catch(() => null))?.status(),
+    { message: 'mysql takes connections again after the restart', timeout: 90_000, intervals: [1_000] }).toBe(200);
+}
+
 // drop a row (db or user) left behind by an earlier aborted run
 async function deleteRowIfExists(page: Page, url: string, name: string) {
   await page.goto(url);
@@ -99,7 +106,7 @@ test('remote access', async ({ page }) => {
   console.log('remote access is enabled');
 
   // 2. TEST
-  await page.waitForTimeout(10000); // allow container to restart
+  await waitForMySQL(page);
   const response = await page.request.post('https://api.openpanel.com/remote-mysql/', {
     form: {
       host: remoteServerText?.trim(),
@@ -122,8 +129,7 @@ test('remote access', async ({ page }) => {
   await expect(statusText).toHaveText('Disabled');
   await expect(redBars).toBeVisible();
   console.log('remote access is disabled');
-    // Wait for MySQL container to finish restarting before next test
-  await page.waitForTimeout(10000);//TODO smisliti pametnije resenje
+  await waitForMySQL(page);
 });
 
 test('bulk remove remote access hosts', async ({ page }) => {
@@ -166,13 +172,15 @@ test('bulk remove remote access hosts', async ({ page }) => {
     await page.locator('dd button', { hasText: 'Click to Disable' }).click();
     await expect(page.locator('text=Remote MySQL access is now disabled')).toBeVisible();
     // mysql restarts after the toggle
-    await page.waitForTimeout(10000);
+    await waitForMySQL(page);
   }
 
   await deleteRowIfExists(page, '/mysql/users', user);
 });
 
 test('configuration editor', async ({ page }) => {
+  // a restart and the wait for mysql to take connections again
+  test.setTimeout(2 * 60_000);
   await page.goto(`/mysql/configuration`);
   await expect(page).toHaveURL(/.*mysql\/configuration/);
   await expect(page.locator('body')).toContainText(/max_allowed_packet/i);
@@ -189,7 +197,7 @@ test('configuration editor', async ({ page }) => {
   await expect(page.locator('#wait_timeout')).toHaveValue('300');
   console.log(`mysql configuration is saved (${restarted ? 'restarted' : 'applied live'})`);
   // only a restart needs time before the next test
-  if (restarted) await page.waitForTimeout(10000);
+  if (restarted) await waitForMySQL(page);
 });
 
 test('the remote access database and user are removed', async ({ page }) => {
