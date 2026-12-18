@@ -105,6 +105,33 @@ if [ -n "${PANEL_PASSWORD:-}" ]; then
     reset_account "$SERIAL_NAME" "$SERIAL_NAME@example.com"
 fi
 
+# the suite's domains (SUITE_DOMAINS, SERIAL_DOMAIN from the workflow) are added here instead of one by one in the
+# Playwright setup, while the runner installs Playwright; the setup only adds what's still missing
+add_domains() {
+    local owner="$1"; shift
+    local d
+    id "$owner" >/dev/null 2>&1 || return 0
+    for d in "$@"; do
+        [ -f "/etc/openpanel/caddy/domains/$d.conf" ] && continue
+        echo "adding $d to $owner"
+        opencli domains-add "$d" "$owner" </dev/null >/dev/null 2>&1 || echo "adding $d to $owner failed"
+    done
+}
+if [ -n "${SUITE_DOMAINS:-}" ]; then
+    # shellcheck disable=SC2086
+    add_domains "$USER_NAME" $SUITE_DOMAINS
+    [ -n "${SERIAL_DOMAIN:-}" ] && add_domains "$SERIAL_NAME" "$SERIAL_DOMAIN"
+    # php-fpm and the webserver of a new account come up in the background, wait until the first domain answers
+    for d in ${SUITE_DOMAINS%% *} ${SERIAL_DOMAIN:-}; do
+        for _ in $(seq 1 60); do
+            code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 --resolve "$d:443:127.0.0.1" "https://$d/")
+            [ "$code" != 000 ] && [ "$code" -lt 500 ] && break
+            sleep 3
+        done
+        echo "$d answers $code"
+    done
+fi
+
 # the admin suite stops the FTP server and switches IMAP off and back on, a run killed in between
 # (job timeout, cancel, daily reset) leaves them off and the ftp, api and webmail specs fail.
 # stopping FTP can remove the container too (#1479: openadmin_ftp was gone), so start it when it's missing as well

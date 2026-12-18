@@ -11,7 +11,9 @@ test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const host = new URL(process.env.BASE_URL!).hostname;
 const stamp = Date.now() % 100000;
-const DOMAIN = `pwmail${stamp}.tests.openpanel.org`;
+// a fixed name caddy already has a certificate for: a new random one each run used up Let's Encrypt's 50 a week
+// for openpanel.org, and every later new domain then had no https
+const DOMAIN = 'pwmail49576.tests.openpanel.org';
 const EMAIL = `pw${stamp}@${DOMAIN}`;
 const P1 = `Pw-Mail-One-${stamp}!`;
 const P2 = `Pw-Mail-Two-${stamp}!`;
@@ -102,10 +104,14 @@ test.afterAll(async ({ browser }, testInfo) => {
 test('a mailbox made in the user panel logs in over IMAP', async ({ browser }, testInfo) => {
   test.setTimeout(420_000);
   const user = await openUserPanel(browser, testInfo);
-  await user.goto('/domains/new');
-  await user.getByRole('textbox', { name: 'Domain*' }).fill(DOMAIN);
-  await user.getByRole('button', { name: 'Add Domain' }).click();
-  await expect(user.getByText(`Domain name ${DOMAIN} added successfully`)).toBeVisible({ timeout: 180_000 });
+  // a run that died before afterAll leaves the domain on the account, it's used as it is then
+  await user.goto('/domains');
+  if (!(await user.locator('table').getByText(DOMAIN, { exact: true }).count())) {
+    await user.goto('/domains/new');
+    await user.getByRole('textbox', { name: 'Domain*' }).fill(DOMAIN);
+    await user.getByRole('button', { name: 'Add Domain' }).click();
+    await expect(user.getByText(`Domain name ${DOMAIN} added successfully`)).toBeVisible({ timeout: 180_000 });
+  }
   await user.goto('/emails/new');
   test.skip(await user.locator('[name="username"]').count() === 0, 'emails are not available to this user');
   await user.locator('select[name="domain"]').selectOption(DOMAIN);
