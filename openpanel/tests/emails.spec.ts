@@ -1,3 +1,4 @@
+import fs from 'fs';
 import { test, expect, type Page } from '@playwright/test';
 import { bulkRun, bulkSelect, bulkSelectAllAndClear, ensureDomains } from '../helpers';
 
@@ -87,11 +88,18 @@ test('emails accounts new-email button links to /emails/new', async ({ page }) =
   await expect(newBtn).toBeVisible();
 });
 
-test('emails accounts export button is present', async ({ page }) => {
+test('export in the bulk actions downloads only the selected account', async ({ page }) => {
   await page.goto('/emails');
-  const exportLink = page.locator('a[href="/emails/export"]');
-  // It is hidden by default (class="hidden") but should be in the DOM
-  await expect(exportLink).toBeAttached();
+  const box = page.locator('#email-accounts tbody input.bulk-select-box').first();
+  test.skip(!(await box.isVisible()), 'no email accounts');
+  await box.check();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('[data-bulk-action="export"]').click(),
+  ]);
+  const csv = fs.readFileSync((await download.path())!, 'utf8').trim().split('\n');
+  expect(csv).toHaveLength(2);
+  expect(csv[1].split(',')[0]).toBe(await box.inputValue());
 });
 
 // ─── Create ──────────────────────────────────────────────────────────────────
