@@ -57,7 +57,7 @@ cd /root/playwright-test && npx playwright test -c openpanel/playwright.config.t
 
 ## Automated daily runs (cron)
 
-`run-tests.sh` runs the suite headlessly (`WORKERS`, default 4), writes a
+`run-tests.sh` runs the suite headlessly (`WORKERS`, default `E2E_CPUS`, the cores `prepare.sh` and the baseline print for `.env`, else 4; installers get about 0.6 of that), writes a
 results table into this README (below), and commits + pushes it so the
 latest run is visible on git without needing to log into the server.
 

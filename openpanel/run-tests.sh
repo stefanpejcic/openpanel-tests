@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Runs the OpenPanel (user panel) Playwright suite headlessly, spec files in
-# parallel on $WORKERS workers (default 4) and then tests/serial/ on one,
+# parallel on $WORKERS workers (default E2E_CPUS from .env, the server's cores, else 4) and then tests/serial/ on one,
 # updates this folder's README.md with a results table, and pushes that to
 # git so results can be checked online.
 #
@@ -58,7 +58,7 @@ else
   {
     echo "=== $LABEL tests starting at $(date) ==="
 
-    npx playwright test -c openpanel/playwright.config.ts --project=tests --project=installers --workers="${WORKERS:-4}" --reporter=list,html,json
+    npx playwright test -c openpanel/playwright.config.ts --project=tests --project=installers --workers="${WORKERS:-${E2E_CPUS:-4}}" --reporter=list,html,json
     TEST_STATUS=$?
 
     echo "=== $LABEL tests finished at $(date) with exit code $TEST_STATUS ==="

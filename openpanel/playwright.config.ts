@@ -5,6 +5,9 @@ import path from 'path';
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 const BASE_URL = process.env.BASE_URL;
+// cores of the panel's server, e2e-baseline.sh prints E2E_CPUS for .env; run-tests.sh runs that many workers
+const SERVER_CPUS = Number(process.env.E2E_CPUS) || 4;
+const INSTALLER_WORKERS = Math.max(1, Math.ceil(SERVER_CPUS * 0.6));
 
 // workers inherit this from the main process, so random names survive a worker restart after a failed test
 process.env.TEST_RUN_ID ||= Math.random().toString(36).slice(2, 8);
@@ -64,14 +67,14 @@ export default defineConfig({
         storageState: SESSION_MODERN,
       },
     },
-    // installers next to the parallel tests, 3 at a time: the panel runs several installs of an account at once
-    // (each locks only its own folder, every installer spec has its own domain)
+    // installers next to the parallel tests: the panel runs several installs of an account at once (each locks only
+    // its own folder, every installer spec has its own domain), about 3 for every 5 cores of the server, 3 on 4 cores
     {
       name: 'installers',
       testDir: './tests',
       testMatch: INSTALLER_SPECS,
       dependencies: ['setup'],
-      workers: 3,
+      workers: INSTALLER_WORKERS,
       metadata: { menuStyle: 'modern' },
       use: {
         storageState: SESSION_MODERN,

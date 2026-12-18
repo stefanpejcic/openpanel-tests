@@ -235,4 +235,7 @@ if [ "$BK_OK" = 1 ]; then
   echo "BACKUP_SSH_KEY=/var/www/html/$BK_KEY_NAME"
 fi
 
+# the suite sizes its workers by the cores of the server the panel runs on, not the machine running Playwright
+echo "E2E_CPUS=$(nproc)"
+
 echo "baseline ready"
