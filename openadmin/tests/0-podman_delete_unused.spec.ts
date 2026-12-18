@@ -44,8 +44,9 @@ async function systemImages(page: Page) {
 async function expectDiskUsageWorks(page: Page) {
   await page.goto('/services/podman#diskusage');
   const rows = page.locator('#podman-diskusage-tbody tr');
-  await expect(rows.first(), 'disk usage table (podman system df) still renders').toBeVisible();
-  await expect(page.locator('#podman-diskusage-tbody')).toContainText('Images');
+  // the tab fetches podman system df when it opens, it walks the whole store at idle priority and took 8s and more on the test box
+  await expect(rows.first(), 'disk usage table (podman system df) still renders').toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('#podman-diskusage-tbody')).toContainText('Images', { timeout: 90_000 });
 }
 
 let before: string[] = [];
