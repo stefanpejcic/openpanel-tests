@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
-import { bulkRun, bulkSelect, bulkSelectAllAndClear, bulkSelectKeys } from '../../helpers';
+
+// databases and users of this spec only, it runs next to the other specs; what restarts mysql (remote access,
+// the configuration editor) and the dashboard count, which other specs' databases move too, are in serial/mysql_server.spec.ts
+import { bulkRun, bulkSelect, bulkSelectAllAndClear, bulkSelectKeys } from '../helpers';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -10,16 +13,6 @@ async function navigateToMySQLPage(page: any) {
 }
 
 
-async function getDatabaseCount(page: Page): Promise<number> {
-  await page.goto('/dashboard');
-  const text = await page
-    .locator('#plan_tile_databases dd')
-    .textContent();
-  if (!text) throw new Error('Cannot read database count');
-  const match = text.match(/(\d+)\s*\//);
-  if (!match) throw new Error(`Cannot parse database count from: ${text}`);
-  return parseInt(match[1], 10);
-}
 
 
 async function expectDatabaseInTable(page: Page, dbName: string) {
@@ -60,10 +53,6 @@ test('list databases', async ({ page }) => {
 test('create database', async ({ page }) => {
   await deleteRowIfExists(page, '/mysql', 'stefan_baza');
 
-  // 1. Check dashboard count FIRST, before going anywhere else
-  const initialCount = await getDatabaseCount(page);
-  let expectedCount = initialCount;
-
   // 2. Now navigate to MySQL and perform the action
   await navigateToMySQLPage(page);
   await page.locator('a[href="/mysql/new"]').first().click();
@@ -81,11 +70,6 @@ test('create database', async ({ page }) => {
   await created.getByRole('link', { name: 'View Databases' }).click();
   await expect(page).toHaveURL(/\/mysql\/?$/);
   await expectDatabaseInTable(page, 'stefan_baza');
-  expectedCount++;
-
-  // 4. Go back to dashboard and verify count incremented
-  await page.goto('/dashboard');
-  await expect.poll(async () => getDatabaseCount(page)).toBe(expectedCount);
 
   console.log('database created + validated');
 });
@@ -380,73 +364,6 @@ test('database wizard', async ({ page }) => {
 });
 
 
-test('remote access', async ({ page }) => {
-  // enabling and disabling each restart mysql, plus the 10s wait below, so it runs right at the default 30s
-  test.setTimeout(2 * 60_000);
-  await page.goto('/mysql/remote-mysql');
-
-  const statusText = page.locator('dd p.text-lg.font-semibold');
-  await expect(statusText).toHaveText('Disabled');
-
-  const redBars = page.locator('dd .bg-red-500').first();
-  await expect(redBars).toBeVisible();
-
-  const localServerText = await page.locator('#local_server').textContent();
-  expect(localServerText?.toLowerCase()).toMatch(/mysql|mariadb/);
-
-  await expect(page.locator('#local_port')).toHaveText('3306');
-
-  const remoteServerText = await page.locator('#remote_server').textContent();
-  const ipv4Regex = /^(\d{1,3}\.){3}\d{1,3}$/;
-  expect(remoteServerText?.trim()).toMatch(ipv4Regex);
-
-  const parts = remoteServerText!.trim().split('.').map(Number);
-  expect(parts[0]).not.toBe(127);
-  expect(parts[0]).not.toBe(10);
-  expect(!(parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31)).toBe(true);
-  expect(!(parts[0] === 192 && parts[1] === 168)).toBe(true);
-
-  const remotePortText = await page.locator('#remote_port').textContent();
-  const remotePortNum = parseInt(remotePortText ?? '0', 10);
-  expect(remotePortNum).toBeGreaterThanOrEqual(32768);
-  expect(remotePortNum).toBeLessThanOrEqual(65535);
-
-  // 1. ON
-  const enableBtn = page.locator('dd button', { hasText: 'Click to Enable' });
-  await enableBtn.click();
-  await expect(page.locator('text=Remote MySQL access is now enabled')).toBeVisible();
-  await expect(statusText).toHaveText('Enabled');
-  const greenBars = page.locator('dd .bg-emerald-500').first();
-  await expect(greenBars).toBeVisible();
-  console.log('remote access is enabled');
-
-  // 2. TEST
-  await page.waitForTimeout(10000); // allow container to restart
-  const response = await page.request.post('https://api.openpanel.com/remote-mysql/', {
-    form: {
-      host: remoteServerText?.trim(),
-      port: remotePortText?.trim(),
-      username: 'novi_user',
-      password: 'stefan456g7dsd',
-      database: 'proba',
-    }
-  });
-
-  const text = await response.text();
-  expect(text).toMatch(/Connection successful/i);
-  console.log('connectin established from a remote server');
-
-  // 3. OFF
-  await page.goto('/mysql/remote-mysql');
-  const disableBtn = page.locator('dd button', { hasText: 'Click to Disable' });
-  await disableBtn.click();
-  await expect(page.locator('text=Remote MySQL access is now disabled')).toBeVisible();
-  await expect(statusText).toHaveText('Disabled');
-  await expect(redBars).toBeVisible();
-  console.log('remote access is disabled');
-    // Wait for MySQL container to finish restarting before next test
-  await page.waitForTimeout(10000);//TODO smisliti pametnije resenje
-});
 
 
 
@@ -460,25 +377,6 @@ test('processlist', async ({ page }) => {
 
 
 
-test('configuration editor', async ({ page }) => {
-  await page.goto(`/mysql/configuration`);
-  await expect(page).toHaveURL(/.*mysql\/configuration/);
-  await expect(page.locator('body')).toContainText(/max_allowed_packet/i);
-  await expect(page.locator('body')).toContainText(/log_error_verbosity/i);
-  await page.locator('#interactive_timeout').fill('90');
-  await page.locator('#wait_timeout').fill('300');
-  await page.getByRole('button', { name: 'Save Changes' }).click();
-  // settings mysql can change live are applied without a restart, the rest restart the service
-  const saved = page.locator('body');
-  await expect(saved).toContainText(/configuration updated and (service restarted|applied without a restart)/i);
-  const restarted = /service restarted/i.test(await saved.innerText());
-  await page.waitForLoadState('domcontentloaded');
-  await expect(page.locator('#interactive_timeout')).toHaveValue('90');
-  await expect(page.locator('#wait_timeout')).toHaveValue('300');
-  console.log(`mysql configuration is saved (${restarted ? 'restarted' : 'applied live'})`);
-  // only a restart needs time before the next test
-  if (restarted) await page.waitForTimeout(10000);
-});
 
 
 // IMPORT
@@ -692,11 +590,6 @@ test('delete user', async ({ page }) => {
 
 test('delete database', async ({ page }) => {
   await navigateToMySQLPage(page);
-
-  const initialCount = await getDatabaseCount(page);
-  let expectedCount = initialCount;
-
-  await navigateToMySQLPage(page);
   const dbName = 'stefan_baza';
   const row = page.locator('tr', { hasText: dbName });
   const deleteButton = row.locator('button.btn-danger');
@@ -712,13 +605,6 @@ test('delete database', async ({ page }) => {
 
   // table should NOT contain DB anymore
   await expectDatabaseNotInTable(page, dbName);
-
-  expectedCount--;
-
-  // dashboard validation
-  await page.goto('/dashboard');
-
-  await expect.poll(async () => {return await getDatabaseCount(page)}).toBe(expectedCount);
 
   console.log('database deleted + validated');
 });
@@ -793,51 +679,6 @@ test('bulk actions on users', async ({ page }) => {
   for (const user of users) await expect(page.locator(rows, { hasText: user })).toHaveCount(0);
 });
 
-test('bulk remove remote access hosts', async ({ page }) => {
-  test.setTimeout(5 * 60_000);
-  const user = 'mysqlbulkremote';
-  const hosts = ['10.11.12.13', '10.11.12.14'];
-  const statusText = page.locator('dd p.text-lg.font-semibold');
-
-  // the per-user host list only shows while remote access is on
-  await page.goto('/mysql/remote-mysql');
-  await expect(statusText).toHaveText('Disabled');
-  await page.locator('dd button', { hasText: 'Click to Enable' }).click();
-  await expect(page.locator('text=Remote MySQL access is now enabled')).toBeVisible();
-
-  try {
-    for (const host of hosts) {
-      await page.goto('/mysql/remote-mysql');
-      const form = page.locator('form[action="/mysql/remote-mysql/access/add"]');
-      await page.getByRole('button', { name: 'Add Access' }).click();
-      await expect(form).toBeVisible();
-      await form.locator('input[name="db_user"]').fill(user);
-      await form.locator('input[name="db_host"]').fill(host);
-      await form.locator('input[name="password"]').fill('stefan94bulkpass');
-      await form.locator('button[type="submit"]').click();
-      await expect(page.locator('#remote-access-table')).toContainText(host);
-    }
-
-    await page.goto('/mysql/remote-mysql');
-    // the key is user@host, the user may have the account's prefix in front
-    const keys = await page.locator('#remote-access-table input.bulk-select-box').evaluateAll(
-      (boxes, hosts) => boxes.map(b => (b as HTMLInputElement).value).filter(v => hosts.some(h => v.endsWith('@' + h))),
-      hosts,
-    );
-    expect(keys).toHaveLength(2);
-    await bulkSelectKeys(page, keys);
-    await bulkRun(page, 'remove');
-    for (const host of hosts) await expect(page.locator('#remote-access-table')).not.toContainText(host);
-  } finally {
-    await page.goto('/mysql/remote-mysql');
-    await page.locator('dd button', { hasText: 'Click to Disable' }).click();
-    await expect(page.locator('text=Remote MySQL access is now disabled')).toBeVisible();
-    // mysql restarts after the toggle
-    await page.waitForTimeout(10000);
-  }
-
-  await deleteRowIfExists(page, '/mysql/users', user);
-});
 
 test('created sections ignore invalid names and keep the form', async ({ page }) => {
   await page.goto('/mysql/new?created=%3Cscript%3E');

@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { randomBytes } from 'crypto';
 import dns from 'dns';
-import { addDomain, bulkRun, bulkSelect, bulkSelectAllAndClear, ensureDomain, hasDomain, waitForCert, withLock } from '../../helpers';
+import { addDomain, bulkRun, bulkSelect, bulkSelectAllAndClear, ensureDomain, hasDomain, waitForCert, withLock } from '../helpers';
 
-// only this spec's own domains, every other spec adds the domain it needs itself
+// only this spec's own domains, every other spec adds the domain it needs itself; it runs next to the other specs,
+// domains are added and counted under the shared 'domains' lock
 const DOMAIN = 'domains.tests.openpanel.org';
 const DOMAINS = [
   DOMAIN,
@@ -116,9 +117,8 @@ test('search domains', async ({ page }) => {
   await expect(visibleRows).toHaveCount(1);
   await expect(visibleRows.first()).toContainText(new RegExp(DOMAIN.replace(/\./g, '\\.'), 'i'));
 
-  await expect(rows.filter({ hasNot: page.locator(':visible') })).toHaveCount(
-    (await rows.count()) - 1
-  );
+  // counted in one go, other specs add and remove domains at the same time
+  await expect.poll(() => rows.evaluateAll(trs => trs.length - trs.filter(tr => (tr as HTMLElement).offsetParent === null).length)).toBe(1);
 
   await searchBox.fill('non-existing-domain.com');
   await expect(rows.filter({ has: page.locator(':visible') })).toHaveCount(0);

@@ -6,7 +6,7 @@ import path from 'path';
 import { ensureDomains, waitForCert } from '../helpers';
 import { panelFetch } from './lib/panel';
 
-// the domain actions that aren't in serial/domains.spec.ts: purge cache, cloudflare-only, custom ssl check, tlsa hash, raw access log
+// the domain actions that aren't in domains.spec.ts: purge cache, cloudflare-only, custom ssl check, tlsa hash, raw access log
 // own domain since cloudflare-only makes it unreachable for anything else while it's on
 
 const DOMAIN = 'extras.tests.openpanel.org';

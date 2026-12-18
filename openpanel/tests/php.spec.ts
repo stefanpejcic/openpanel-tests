@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { bulkRun, bulkSelect, bulkSelectAllAndClear, ensureDomain, withProjectPage } from '../../helpers';
+import { bulkRun, bulkSelect, bulkSelectAllAndClear, ensureDomain, withProjectPage } from '../helpers';
 
 // own domain, the version tests switch its php back and forth
 const domain = 'php.tests.openpanel.org';
