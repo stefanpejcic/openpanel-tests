@@ -133,9 +133,11 @@ async function startStop(page: Page, row: Locator, action: 'start' | 'stop') {
     page.waitForResponse(resp =>
       resp.url().includes(`/containers/${action}/`) && resp.request().method() === 'POST'
     , { timeout: 120_000 }),
-    btn.click(),
+    // the form posts and the click waits for that navigation: starting elasticsearch (a JVM) takes ~35 s, past the
+    // 30 s the test gives every action
+    btn.click({ timeout: 120_000 }),
   ]);
-  await expect(page.locator('body')).toContainText(action === 'start' ? /(?<!de)activated successfully/i : /deactivated successfully/i);
+  await expect(page.locator('body')).toContainText(action === 'start' ? /(?<!de)activated successfully/i : /deactivated successfully/i, { timeout: 30_000 });
 }
 
 // every container gets its limits and running state back, the specs after this one still need them

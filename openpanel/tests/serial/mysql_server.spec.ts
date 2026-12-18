@@ -38,6 +38,9 @@ async function deleteRowIfExists(page: Page, url: string, name: string) {
 }
 
 test('the dashboard database count follows a create and a delete', async ({ page }) => {
+  // runs right after the mysql restart spec: creating a database took 31 s while mariadb came back
+  test.setTimeout(2 * 60_000);
+  await waitForMySQL(page);
   const name = 'stefan_count';
   await deleteRowIfExists(page, '/mysql', name);
   const before = await getDatabaseCount(page);

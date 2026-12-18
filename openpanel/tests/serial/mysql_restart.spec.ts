@@ -41,7 +41,9 @@ test('restart mysql from services', async ({ page }) => {
   await expect(async () => {
     await page.goto('/services/');
     const text = (await row.innerText()).replace(/\s+/g, ' ').trim();
-    expect(text).toMatch(/running/i);
+    // the container's healthcheck runs every 2 minutes, until the first one the list says "Starting" while the
+    // server already takes connections; the /mysql check below is what says it's up
+    expect(text).toMatch(/running|starting/i);
     // the list counts in whole minutes, started over means less uptime than before (or under a minute)
     const after = uptimeSeconds(text);
     expect(after < 60 || after < uptimeSeconds(before), `uptime didn't start over: ${before} -> ${text}`).toBe(true);
