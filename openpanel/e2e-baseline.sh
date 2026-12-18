@@ -201,13 +201,13 @@ BK_PORT=$(sshd -T 2>/dev/null | awk '$1=="port"{print $2; exit}'); BK_PORT=${BK_
 for old in $(grep -oE '^opbk[a-z0-9]{8}:' /etc/passwd | tr -d :); do
   pkill -u "$old" 2>/dev/null; userdel -r "$old" 2>/dev/null && echo "BACKUP SSH: removed $old from an earlier run"
 done
-rm -f /home/$BK_ACCOUNT/docker-data/volumes/${USER_NAME}_html_data/_data/.backup_*_id_ed25519
+rm -f /home/$BK_ACCOUNT/docker-data/volumes/${BK_ACCOUNT}_html_data/_data/.backup_*_id_ed25519
 BK_USER="opbk$(tr -dc a-z0-9 </dev/urandom | head -c 8)"
 BK_HOME="/var/lib/$BK_USER"
 BK_PATH="$BK_HOME/backups_$(tr -dc a-z0-9 </dev/urandom | head -c 8)"
 # the panel only reads the key from the top of the account's web root, outside every domain's docroot so it's never served
 BK_KEY_NAME=".backup_$(tr -dc a-z0-9 </dev/urandom | head -c 8)_id_ed25519"
-HTML_DATA="/home/$BK_ACCOUNT/docker-data/volumes/${USER_NAME}_html_data/_data"
+HTML_DATA="/home/$BK_ACCOUNT/docker-data/volumes/${BK_ACCOUNT}_html_data/_data"
 BK_OK=1
 if [[ "$BK_HOST" =~ ^[0-9.]+$ ]]; then
   echo "BACKUP SSH: the panel is reached by an ip, the backup tests need a hostname, skipped"; BK_OK=0

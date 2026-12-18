@@ -39,6 +39,12 @@ if [ -f "$REPO_DIR/.env" ]; then
   source "$REPO_DIR/.env"
   set +a
 fi
+# the server's cores and the serial account come from the baseline into this suite's own .env, Playwright reads the rest
+for key in E2E_CPUS SERIAL_USERNAME; do
+  [ -n "${!key:-}" ] && continue
+  val=$(grep -m1 "^$key=" "$PROJECT_DIR/.env" 2>/dev/null | cut -d= -f2- | tr -d '"')
+  [ -n "$val" ] && export "$key=$val"
+done
 
 # a slave in openadmin/.env adds a second run of every spec on it
 SLAVE_PROJECT=""
