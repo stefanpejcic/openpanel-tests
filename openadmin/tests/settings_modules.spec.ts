@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { type Snapshot, snapshotForm, restoreForm, restartOpenPanel, openUserPanel, withAdminPage } from '../op-settings';
+import { type Snapshot, snapshotForm, restoreForm, waitForPanelReload, openUserPanel, withAdminPage } from '../op-settings';
 
 // a module that's off isn't registered in the user panel, so its pages are gone,
 // every module currently on is switched off, checked as testinguser, then switched back on and checked again
@@ -143,7 +143,7 @@ test.afterAll(async ({ browser }, testInfo) => {
   if (!original) return;
   await withAdminPage(browser, testInfo, async page => {
     await restoreForm(page, '/settings/modules', original);
-    await restartOpenPanel(page);
+    await waitForPanelReload(page);
   });
 });
 
@@ -161,7 +161,7 @@ test('switched off modules are gone from the user panel and come back when switc
 
   await saveModules(page, new Set());
   await expect(page.locator('#tour-modules-grid input[role="switch"]:checked')).toHaveCount(0);
-  await restartOpenPanel(page);
+  await waitForPanelReload(page);
   let user = await openUserPanel(browser, testInfo);
   const stillThere: string[] = [];
   for (const m of testable) if ((await status(user, PAGES[m])) !== 404) stillThere.push(`${m} ${PAGES[m]}`);
@@ -169,7 +169,7 @@ test('switched off modules are gone from the user panel and come back when switc
   expect(stillThere, 'pages of switched off modules').toEqual([]);
 
   await restoreForm(page, '/settings/modules', original);
-  await restartOpenPanel(page);
+  await waitForPanelReload(page);
   user = await openUserPanel(browser, testInfo);
   const missing: string[] = [];
   for (const m of testable) if ((await status(user, PAGES[m])) === 404) missing.push(`${m} ${PAGES[m]}`);
@@ -182,7 +182,7 @@ test('switching off a feature-only module takes it away from users', async ({ pa
   const testable = enabled().filter(m => FEATURE_ONLY[m]);
   test.skip(testable.length === 0, 'none of them is enabled');
   await saveModules(page, new Set(enabled().filter(m => !FEATURE_ONLY[m])));
-  await restartOpenPanel(page);
+  await waitForPanelReload(page);
   const user = await openUserPanel(browser, testInfo);
   const open: string[] = [];
   for (const m of testable) {

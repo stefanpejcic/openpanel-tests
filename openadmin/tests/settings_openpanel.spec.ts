@@ -2,14 +2,14 @@ import { test, expect, type Page } from '@playwright/test';
 import {
   PANEL_USER, type Snapshot,
   snapshotOpenpanelSettings, restoreOpenpanelSettings, changeOpenpanelSettings, setOpenpanelFields, saveOpenpanelSettings,
-  restartOpenPanel, openUserPanel, openUserPanelLoggedOut, userPanelOrigin, withAdminPage, userExists,
+  waitForPanelReload, openUserPanel, openUserPanelLoggedOut, userPanelOrigin, withAdminPage, userExists,
 } from '../op-settings';
 
-// every option on Settings > OpenPanel is changed through the form, OpenPanel is restarted
+// every option on Settings > OpenPanel is changed through the form, OpenPanel picks it up without a restart
 // and the result is checked in the user panel as PANEL_USER, the original settings go back at the end
 
 // one worker runs them in order, a failure restarts the worker and afterAll puts the settings back first
-// user panel pages right after an OpenPanel restart can take a while
+// user panel pages right after OpenPanel reloads can take a while
 test.describe.configure({ timeout: 180_000 });
 let original: Snapshot;
 const orig = (name: string) => original.find(([k]) => k === name)?.[1] ?? '';
@@ -26,7 +26,7 @@ test.beforeAll(async ({ browser }, testInfo) => {
       await page.goto('/settings/open-panel');
       await page.locator('input[name="template"][value=""]').check({ force: true });
       await saveOpenpanelSettings(page);
-      await restartOpenPanel(page);
+      await waitForPanelReload(page);
     }
   });
 });
@@ -36,7 +36,7 @@ test.afterAll(async ({ browser }, testInfo) => {
   if (!original) return;
   await withAdminPage(browser, testInfo, async page => {
     await restoreOpenpanelSettings(page, original);
-    await restartOpenPanel(page);
+    await waitForPanelReload(page);
   });
 });
 
@@ -101,7 +101,7 @@ test.describe('branding, nameservers and display', () => {
       await expect(page.locator('[name="ns3"]')).toHaveValue(ns.ns3);
       await expect(page.locator('#twofa_nag_switch')).toBeChecked({ checked: want.twofa_nag as boolean });
 
-      await restartOpenPanel(page);
+      await waitForPanelReload(page);
       user = await openUserPanel(browser, testInfo);
     });
   });
@@ -163,7 +163,7 @@ test.describe('branding, nameservers and display', () => {
     test.setTimeout(300_000);
     const target = `${userPanelOrigin(user)}/login?pw_logout=${stamp}`;
     await changeOpenpanelSettings(page, { logout_url: target });
-    await restartOpenPanel(page);
+    await waitForPanelReload(page);
     const u = await openUserPanel(browser, testInfo);
     // GET /logout is a confirm page, the button posts it
     await u.goto('/logout');
@@ -205,7 +205,7 @@ test.describe('lists, file manager and DNS', () => {
         if (!(await b.getAttribute('class'))?.includes('bg-blue-500')) await b.click();
       }
       await saveOpenpanelSettings(page);
-      await restartOpenPanel(page);
+      await waitForPanelReload(page);
       user = await openUserPanel(browser, testInfo);
     });
   });
@@ -292,7 +292,7 @@ test.describe('users, databases and security', () => {
         turnstile_secret_key: '1x0000000000000000000000000000000AA',
       });
       await saveOpenpanelSettings(page);
-      await restartOpenPanel(page);
+      await waitForPanelReload(page);
       user = await openUserPanel(browser, testInfo);
     });
   });
@@ -367,8 +367,8 @@ test.describe('users, databases and security', () => {
   test('enforce 2FA sends users to the 2FA setup first', async ({ page }) => {
     try {
       await changeOpenpanelSettings(page, { twofa_enforce: true });
-      await restartOpenPanel(page);
-      // the session from before the restart is still valid, the next page should be the 2FA setup
+      await waitForPanelReload(page);
+      // the session from before the change is still valid, the next page should be the 2FA setup
       await expect(async () => {
         await user.goto('/domains');
         await expect(user).toHaveURL(/2fa|twofa|two-factor/i, { timeout: 5_000 });
@@ -376,7 +376,7 @@ test.describe('users, databases and security', () => {
     } finally {
       // later batches log in as the user, they can't with 2FA enforced
       await changeOpenpanelSettings(page, { twofa_enforce: false });
-      await restartOpenPanel(page);
+      await waitForPanelReload(page);
     }
   });
 
@@ -472,7 +472,7 @@ test.describe('AI assistant', () => {
     await expect(page.locator('[name="ai_monthly_limit"]')).toHaveValue('77');
     await expect(page.locator('[name="ai_max_tokens"]')).toHaveValue('1234');
     await expect(page.locator('[name="ai_instructions"]')).toHaveValue(`pw ${stamp}`);
-    await restartOpenPanel(page);
+    await waitForPanelReload(page);
     const user = await openUserPanel(browser, testInfo);
     await user.goto('/dashboard');
     test.skip(await user.locator('#ai-assistant-btn').count() === 0, 'AI assistant module is off for this user');

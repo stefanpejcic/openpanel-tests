@@ -8,9 +8,9 @@ test.describe.configure({ mode: 'serial' });
 async function post(page: Page, path: string, plugin: string) {
   await page.goto('/settings/modules');
   const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
-  const r = await page.request.post(path, { form: { csrf_token: csrf, plugin }, headers: { Referer: page.url() } });
+  const r = await page.request.post(path, { form: { csrf_token: csrf, plugin }, headers: { Referer: page.url() }, maxRedirects: 0 });
   expect(r.status()).toBeLessThan(400);
-  // the handlers send you back to the plugin filter, the flash shows there
+  // the redirect isn't followed, it would show the flash before the page does
   await page.goto('/settings/modules?type=plugin');
 }
 

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { restartOpenPanel, openUserPanel, withAdminPage, PANEL_USER } from '../op-settings';
+import { expectRestartNotice, restartOpenPanel, openUserPanel, withAdminPage, PANEL_USER } from '../op-settings';
 
 // every option on Settings > General is changed through the form and checked where it takes effect,
 // the domain and the OpenAdmin port move the panel the runner talks to, so they only run with
@@ -95,6 +95,7 @@ test('user panel port moves the panel and opens the firewall', async ({ page, br
   const port = original['2083_port'] === '2084' ? '2085' : '2084';
   await saveGeneral(page, { '2083_port': port });
   await expect(page.locator('[name="2083_port"]')).toHaveValue(port);
+  await expectRestartNotice(page);
   await restartOpenPanel(page);
 
   // Login as user lands on the new port

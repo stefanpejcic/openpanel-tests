@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { restartOpenPanel, openUserPanel, withAdminPage, PANEL_USER } from '../op-settings';
+import { expectRestartNotice, restartOpenPanel, openUserPanel, withAdminPage, PANEL_USER } from '../op-settings';
 
 // every Custom code field is saved through the form, OpenPanel is restarted
 // and the result is checked in the user panel as PANEL_USER, the original contents go back at the end
@@ -68,6 +68,8 @@ test.describe('code reaches the user panel', () => {
       // what was saved is what the form shows
       const now = await read(page);
       for (const [k, v] of Object.entries(values)) expect(now[k as Field], k).toBe(v);
+      // the startup script only runs when the container starts
+      await expectRestartNotice(page);
       await restartOpenPanel(page);
       user = await openUserPanel(browser, testInfo);
     });

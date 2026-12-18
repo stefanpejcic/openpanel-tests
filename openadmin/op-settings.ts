@@ -63,7 +63,23 @@ export async function changeOpenpanelSettings(page: Page, values: Record<string,
   await saveOpenpanelSettings(page);
 }
 
-// the user panel reads openpanel.config once at start, so changes need a restart
+const RESTART_NOTICE = /Pending changes (for OpenPanel UI|in both OpenPanel and OpenAdmin)/;
+
+// since 2.0.39 saved settings reach the user panel on their own, OpenAdmin doesn't ask for a restart
+export async function waitForPanelReload(page: Page) {
+  // it takes about 2 seconds, if it fails the notice shows up
+  await page.waitForTimeout(8_000);
+  await page.goto('/settings/open-panel');
+  expect(await page.content(), 'OpenAdmin should not ask for an OpenPanel restart').not.toMatch(RESTART_NOTICE);
+}
+
+// only a new port and the startup script still ask for it
+export async function expectRestartNotice(page: Page) {
+  await page.goto('/settings/open-panel');
+  expect(await page.content(), 'OpenAdmin should ask for an OpenPanel restart').toMatch(RESTART_NOTICE);
+}
+
+// recreates the container, for the port and the startup script
 export async function restartOpenPanel(page: Page) {
   await page.goto('/settings/open-panel');
   const status = await page.evaluate(async () => {
