@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { apiClient, panelFetch } from '../lib/panel';
+import { apiClient, panelFetch } from './lib/panel';
+import { withLock } from '../helpers';
 
-// the daily summary (/summary), serial because the email switch writes the same notifications file notifications.spec.ts does
+// the daily summary (/summary); the email switch rewrites the account's notifications file, which notifications.spec.ts
+// saves too, so both write it under the shared 'notifications' lock
 
 test.describe.configure({ mode: 'serial' });
 
@@ -24,7 +26,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   if (!emailAvailable) return;
   const api = await apiClient();
-  await api.put('/api/summary/email', { data: { enabled: emailWas } });
+  await withLock('notifications', () => api.put('/api/summary/email', { data: { enabled: emailWas } }));
   await api.dispose();
 });
 
@@ -85,6 +87,7 @@ test('latest.json for the dashboard toast', async ({ page }) => {
 
 test('turn the summary email on and off', async ({ page }) => {
   test.skip(!emailAvailable, 'email notifications are not on this plan');
+  await withLock('notifications', async () => {
   const on = await panelFetch(page, 'POST', '/summary/email', { on: '1' }, { form: true });
   expect(on.status, on.text).toBe(200);
   expect(on.json.on).toBe(true);
@@ -104,6 +107,7 @@ test('turn the summary email on and off', async ({ page }) => {
   expect(viaApi.status()).toBe(200);
   expect((await viaApi.json()).on).toBe(true);
   await api.dispose();
+  });
 
   await page.goto('/account/activity');
   await expect(page.locator('body')).toContainText(/turned (on|off) daily summary emails/);
