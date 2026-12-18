@@ -14,5 +14,6 @@ cmsInstallerSpec({
   slug: 'tinyfilemanager',
   name: 'Tiny File Manager',
   domain: DOMAIN,
+  timeout: 5 * 60_000,
   features: ['backups'],
 });

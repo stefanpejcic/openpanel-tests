@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { appBackupTests, appCloneTest } from './lib/apps';
 import { openSiteTab } from '../site-tabs';
 import { ensureDomains, expectInstallSuccess } from '../helpers';
 
@@ -150,6 +151,9 @@ test.describe('Node.js autoinstaller', () => {
     expect(res.status()).toBe(200);
     expect((await res.text()).trim().length).toBeGreaterThan(0);
   });
+
+  appBackupTests({ service: APP_NAME, domain: DOMAIN, responds: /Hello World from Node/, file: 'package.json' });
+  appCloneTest({ service: APP_NAME, installUrl: '/nodejs/install', startupFile: 'app.js', responds: /Hello World from Node/ });
 
   test('7. remove app', async ({ page }) => {
     await page.goto(`/website?domain=${DOMAIN}`);

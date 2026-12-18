@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { appBackupTests } from './lib/apps';
 import { openSiteTab } from '../site-tabs';
 import { ensureDomains, expectInstallSuccess } from '../helpers';
 
@@ -87,6 +88,8 @@ test.describe('Ruby autoinstaller', () => {
 
     console.log('Ruby autoinstaller is fully working');
   });
+
+  appBackupTests({ service: APP_NAME, domain: DOMAIN, responds: /Hello World from Ruby/, file: 'app.rb' });
 
   test('5. remove app', async ({ page }) => {
     await page.goto(`/website?domain=${DOMAIN}`);

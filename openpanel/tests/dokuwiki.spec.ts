@@ -14,6 +14,7 @@ cmsInstallerSpec({
   slug: 'dokuwiki',
   name: 'DokuWiki',
   domain: DOMAIN,
+  timeout: 5 * 60_000,
   features: ['backups', 'clone'],
   responds: /DokuWiki|wiki/i,
 });

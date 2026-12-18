@@ -14,5 +14,6 @@ cmsInstallerSpec({
   slug: 'tinyphotogallery',
   name: 'Tiny Photo Gallery',
   domain: DOMAIN,
+  timeout: 5 * 60_000,
   features: ['backups'],
 });

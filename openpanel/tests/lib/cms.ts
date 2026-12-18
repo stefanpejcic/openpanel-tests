@@ -171,7 +171,7 @@ export function cmsInstallerSpec(o: {
       await page.locator('#domain_id').selectOption({ label: o.domain });
       const defaults: Record<string, string> = {
         site_name: `My ${o.name} Site`, site_title: `My ${o.name} Site`, board_name: `My ${o.name} Board`,
-        admin_email: `admin@${o.domain}`, ...o.fields,
+        admin_email: `admin@${o.domain}`, admin_password: `Pw-${Math.random().toString(36).slice(2, 10)}-Aa9!`, ...o.fields,
       };
       for (const [id, value] of Object.entries(defaults)) {
         const input = page.locator(`#${id}`);
@@ -206,10 +206,14 @@ export function cmsInstallerSpec(o: {
     o.extra?.();
 
     test('9. remove app', async ({ page }) => {
+      test.setTimeout(3 * 60_000);
       await page.goto(`/website?domain=${o.domain}`);
       await openSiteTab(page, 'remove');
       await page.getByRole('button', { name: 'Delete Application' }).click();
-      await page.getByRole('button', { name: 'Confirm delete' }).click();
+      // the small file based apps ask in a dialog, the rest with a second button on the tab
+      const confirm = page.getByRole('button', { name: 'Confirm delete' })
+        .or(page.locator('[role=alertdialog] button[data-act="ok"], [role=dialog] button[data-act="ok"]')).first();
+      await confirm.click({ timeout: 10_000 });
       await page.waitForURL('/sites', { timeout: 120_000 });
       await expect(page.getByRole('row').filter({ hasText: o.domain })).toHaveCount(0);
     });

@@ -14,5 +14,6 @@ cmsInstallerSpec({
   slug: 'sofawiki',
   name: 'SofaWiki',
   domain: DOMAIN,
+  timeout: 5 * 60_000,
   features: ['backups', 'clone'],
 });

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { appBackupTests } from './lib/apps';
 import { openSiteTab } from '../site-tabs';
 import { ensureDomains, expectInstallSuccess } from '../helpers';
 
@@ -82,6 +83,8 @@ test.describe('Java autoinstaller', () => {
 
     console.log('Java autoinstaller is fully working');
   });
+
+  appBackupTests({ service: APP_NAME, domain: DOMAIN, responds: /Hello World from Java/, file: 'App.java' });
 
   test('5. remove app', async ({ page }) => {
     await page.goto(`/website?domain=${DOMAIN}`);

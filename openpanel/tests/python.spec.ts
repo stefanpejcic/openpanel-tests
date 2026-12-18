@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { appBackupTests } from './lib/apps';
 import { openSiteTab } from '../site-tabs';
 import { ensureDomains, expectInstallSuccess } from '../helpers';
 
@@ -231,6 +232,8 @@ test.describe('Python autoinstaller', () => {
     expect(res.status()).toBe(200);
     expect((await res.text()).trim().length).toBeGreaterThan(0);
   });
+
+  appBackupTests({ service: APP_NAME, domain: DOMAIN, responds: /Hello/, file: 'requirements.txt' });
 
   test('7. remove app', async ({ page }) => {
     await page.goto(`/website?domain=${DOMAIN}`);

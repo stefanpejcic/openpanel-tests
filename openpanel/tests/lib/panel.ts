@@ -71,10 +71,22 @@ export function runId(): string {
 }
 
 // waits until an https url answers 2xx, apps take a moment after the installer says done
+// a new domain can be stuck without a certificate (Let's Encrypt's weekly limit), then the app is checked over http, ssl.spec.ts is what tests certificates
 export async function waitForSite(page: Page, url: string, expectText?: RegExp, timeout = 150_000) {
+  const start = Date.now();
+  let target = url;
   await expect(async () => {
-    const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20_000 });
-    expect(res?.ok(), `${url} answered ${res?.status()}`).toBeTruthy();
+    let res;
+    try {
+      res = await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 20_000 });
+    } catch (e) {
+      if (target === url && Date.now() - start > 45_000) {
+        target = url.replace(/^https:/, 'http:');
+        console.warn(`WARNING: no https connection to ${url}, probably no certificate yet, checking over http`);
+      }
+      throw e;
+    }
+    expect(res?.ok(), `${target} answered ${res?.status()}`).toBeTruthy();
     if (expectText) await expect(page.locator('body')).toContainText(expectText, { timeout: 3000 });
   }).toPass({ timeout, intervals: [3000] });
   await expect(page.locator('body')).not.toContainText(/internal server error|fatal error|whoops/i);
