@@ -297,7 +297,7 @@ export const AUTH_FILE_SERIAL = path.join(__dirname, '../.auth/session-serial.js
 export const SERIAL_ACCOUNT = !!process.env.SERIAL_USERNAME;
 // the serial account has its own domain, a domain can only be on one account; one whose certificate Caddy
 // already keeps, Let's Encrypt allows 50 new certificates a week for openpanel.org and the test runs use them up
-export const SERIAL_DOMAIN = 'quotatest.tests.openpanel.org';
+export const SERIAL_DOMAIN = 'bench.tests.openpanel.org';
 
 export type Account = { username: string; password: string };
 export function serialAccount(): Account {
