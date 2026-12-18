@@ -7,7 +7,8 @@
 # The admin suite turns modules off and recreates accounts, so whatever it
 # leaves behind must not decide whether the user panel suite passes.
 #   - every module of the default feature set is enabled (missing ones added, nothing turned off)
-#   - the test account is on the "Developer plus" plan, created when it's missing and a password was given
+#   - the test account is on the "Developer plus" plan, made again from scratch when a password was given
+#   - a new random SSH user, folder and key for the backup restore test, printed as BACKUP_SSH_* lines for .env
 
 set -u
 
@@ -51,6 +52,20 @@ for u in data:
         break
 " 2>/dev/null)
 
+# leftovers of earlier runs (databases, domains, apps, crons, backups) make failures hard to tell apart, so with a password the account is made again
+if [ -n "$user_row" ] && [ -n "${PANEL_PASSWORD:-}" ]; then
+    echo "deleting $USER_NAME, the suite starts from an empty account"
+    opencli user-delete "$(opencli user-list --json 2>/dev/null | python3 -c "
+import sys, json
+raw = sys.stdin.read()
+for u in json.loads(raw[raw.index('{'):])['data']:
+    n = u.get('username', '')
+    if n == '$USER_NAME' or (n.startswith('SUSPENDED_') and n.endswith('_$USER_NAME')):
+        print(n); break
+" 2>/dev/null)" -y </dev/null
+    user_row=""
+fi
+
 if [ -n "$user_row" ]; then
     plan="${user_row#*$'\t'}"
     if [ "${user_row%%$'\t'*}" = "1" ]; then
@@ -63,7 +78,7 @@ if [ -n "$user_row" ]; then
     fi
 elif [ -n "${PANEL_PASSWORD:-}" ]; then
     echo "creating $USER_NAME on '$PLAN'"
-    opencli user-add "$USER_NAME" "$PANEL_PASSWORD" "$USER_NAME@example.com" "$PLAN"
+    opencli user-add "$USER_NAME" "$PANEL_PASSWORD" "${PANEL_EMAIL:-$USER_NAME@example.com}" "$PLAN" </dev/null
 else
     echo "$USER_NAME doesn't exist and no password was given, the suite's setup has to create it"
 fi
@@ -149,6 +164,67 @@ if [ "$restart" != 0 ]; then
         curl -sk -o /dev/null --max-time 3 https://127.0.0.1:2083/login && break
         sleep 2
     done
+fi
+
+# SSH DESTINATION FOR THE BACKUP RESTORE TESTS: a new random user and folder on this server on every run,
+# the BACKUP_SSH_* lines printed at the end go into the suite's .env
+BASE_URL=$(opencli user-login "$USER_NAME" 2>/dev/null | sed -E 's#(https?://[^/]+).*#\1#')
+# the panel's hostname is used: the account's containers reach the server through container_hosts, the panel through dns
+BK_HOST=$(echo "$BASE_URL" | sed -E 's#https?://([^/:]+).*#\1#')
+BK_PORT=$(sshd -T 2>/dev/null | awk '$1=="port"{print $2; exit}'); BK_PORT=${BK_PORT:-22}
+# the users, folders with their archives and keys from earlier runs go first
+for old in $(grep -oE '^opbk[a-z0-9]{8}:' /etc/passwd | tr -d :); do
+  pkill -u "$old" 2>/dev/null; userdel -r "$old" 2>/dev/null && echo "BACKUP SSH: removed $old from an earlier run"
+done
+rm -f /home/$USER_NAME/docker-data/volumes/${USER_NAME}_html_data/_data/.backup_*_id_ed25519
+BK_USER="opbk$(tr -dc a-z0-9 </dev/urandom | head -c 8)"
+BK_HOME="/var/lib/$BK_USER"
+BK_PATH="$BK_HOME/backups_$(tr -dc a-z0-9 </dev/urandom | head -c 8)"
+# the panel only reads the key from the top of the account's web root, outside every domain's docroot so it's never served
+BK_KEY_NAME=".backup_$(tr -dc a-z0-9 </dev/urandom | head -c 8)_id_ed25519"
+HTML_DATA="/home/$USER_NAME/docker-data/volumes/${USER_NAME}_html_data/_data"
+BK_OK=1
+if [[ "$BK_HOST" =~ ^[0-9.]+$ ]]; then
+  echo "BACKUP SSH: the panel is reached by an ip, the backup tests need a hostname, skipped"; BK_OK=0
+elif ! [ -d "$HTML_DATA" ]; then
+  echo "BACKUP SSH: $HTML_DATA is missing, skipped"; BK_OK=0
+fi
+if [ "$BK_OK" = 1 ]; then
+  useradd --system --create-home --home-dir "$BK_HOME" --shell /bin/sh "$BK_USER"
+  install -d -m 700 -o "$BK_USER" -g "$BK_USER" "$BK_HOME/.ssh"
+  install -d -m 755 -o "$BK_USER" -g "$BK_USER" "$BK_PATH"
+  ssh-keygen -q -t ed25519 -N '' -C "$BK_USER" -f "$HTML_DATA/$BK_KEY_NAME"
+  install -m 600 -o "$BK_USER" -g "$BK_USER" "$HTML_DATA/$BK_KEY_NAME.pub" "$BK_HOME/.ssh/authorized_keys"
+  rm -f "$HTML_DATA/$BK_KEY_NAME.pub"
+  chown --reference="$HTML_DATA" "$HTML_DATA/$BK_KEY_NAME"
+  chmod 600 "$HTML_DATA/$BK_KEY_NAME"
+  if sshd -T 2>/dev/null | grep -qiE '^(allowusers|allowgroups) '; then
+    echo "BACKUP SSH: sshd has AllowUsers/AllowGroups, add $BK_USER there or the backup tests fail"
+  fi
+  # the hostname has to be in the hosts file of the account's containers, else they'd look it up in dns and get the public ip, which pasta keeps inside the container
+  grep -qw "$BK_HOST" /etc/openpanel/docker/container_hosts 2>/dev/null || opencli docker-hosts --apply "$USER_NAME" </dev/null >/dev/null 2>&1
+  # the same way the backup container will connect: the key from here and from inside a container of the account
+  if ! ssh -q -i "$HTML_DATA/$BK_KEY_NAME" -p "$BK_PORT" -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$BK_USER@$BK_HOST" true </dev/null; then
+    echo "BACKUP SSH: $BK_USER@$BK_HOST:$BK_PORT refused the key"; BK_OK=0
+  fi
+  # inside the containers the name is what container_hosts says, try that address from the netns of a running container of the account
+  BK_ADDR=$(awk -v h="$BK_HOST" '{for(i=2;i<=NF;i++) if($i==h){print $1; exit}}' /etc/openpanel/docker/container_hosts 2>/dev/null)
+  BK_UID=$(id -u "$USER_NAME")
+  BK_PID=$(CONTAINER_HOST="unix:///run/user/$BK_UID/podman/podman.sock" podman --remote ps --format '{{.Pid}}' 2>/dev/null | awk '$1>0{print; exit}')
+  if [ -z "$BK_ADDR" ]; then
+    echo "BACKUP SSH: $BK_HOST is not in /etc/openpanel/docker/container_hosts, the backup container would get the public ip from dns"; BK_OK=0
+  elif [ -z "$BK_PID" ]; then
+    echo "BACKUP SSH: no running container of $USER_NAME to test from, $BK_HOST -> $BK_ADDR:$BK_PORT not checked"
+  elif ! nsenter --net="/proc/$BK_PID/ns/net" timeout 5 bash -c "</dev/tcp/$BK_ADDR/$BK_PORT" </dev/null 2>/dev/null; then
+    echo "BACKUP SSH: $BK_ADDR:$BK_PORT ($BK_HOST) can't be reached from the account's containers"; BK_OK=0
+  fi
+fi
+if [ "$BK_OK" = 1 ]; then
+  echo "BACKUP_SSH_HOST=$BK_HOST"
+  echo "BACKUP_SSH_PORT=$BK_PORT"
+  echo "BACKUP_SSH_USER=$BK_USER"
+  echo "BACKUP_SSH_PATH=$BK_PATH"
+  echo "BACKUP_SSH_KEY=/var/www/html/$BK_KEY_NAME"
 fi
 
 echo "baseline ready"

@@ -97,9 +97,11 @@ test('1. SSH destination is saved and reachable', async () => {
 });
 
 test('2. data to back up', async () => {
+  // on a new account the first database starts the mysql container
+  test.setTimeout(5 * 60_000);
   const file = await api.put(`/api/file-manager/edit-file/${FILE}`, { data: { content: CONTENT } });
   expect(file.status(), await file.text()).toBe(200);
-  const db = await api.post('/api/mysql/databases', { data: { name: DB } });
+  const db = await api.post('/api/mysql/databases', { data: { name: DB }, timeout: 4 * 60_000 });
   expect([200, 201], await db.text()).toContain(db.status());
   // any container the account has, the job only has to be in the backup
   const { containers } = await (await api.get('/api/crons')).json();
