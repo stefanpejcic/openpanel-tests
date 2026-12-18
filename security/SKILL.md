@@ -16,8 +16,8 @@ description: |
 # OpenPanel Security Audit Skill
 
 This skill encodes recurring vulnerability patterns found in OpenPanel's own
-changelog (versions 2.0.24 → 2.0.37) and its public CVE history (0.2.1–0.3.4,
-plus 2.3.0). The same handful of root causes keep reappearing across
+changelog (versions 2.0.24 → 2.0.37) and its public CVE history (0.2.1–0.3.4).
+The same handful of root causes keep reappearing across
 unrelated features, so testing by *pattern* catches more than testing by
 *endpoint*.
 
@@ -225,9 +225,9 @@ relative redirect to another host.
 
 ## 9. SSRF
 
-**Historical precedent:** CVE-2026-85614 — `/tools/site-checker` accepted a
-fully client-controlled URL with no private-IP filtering or DNS-rebinding
-protection.
+**Historical precedent:** none in OpenPanel yet. (CVE-2026-85614 and the
+other 2026 "OpenPanel" CVEs belong to Openpanel-dev/openpanel, an unrelated
+analytics product with the same name — don't cite them as OpenPanel history.)
 
 **What to test:**
 - Any feature that fetches a URL on the user's behalf (site checker, webhook
