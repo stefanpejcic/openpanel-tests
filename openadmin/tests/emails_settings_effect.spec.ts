@@ -25,6 +25,15 @@ async function setToggle(page: Page, name: string, on: boolean) {
   await expect(page.getByText(/Configuration updated/)).toBeVisible({ timeout: 60_000 });
 }
 
+// the setting goes back even when a check above failed, with a bounded wait: the page can be slow while the
+// mail server restarts, and an unbounded isChecked() used to burn the whole test timeout and hide the real failure
+async function putBack(page: Page, name: string, on: boolean) {
+  await page.goto('/emails/settings');
+  const box = page.locator(`input[type="checkbox"][name="${name}"]`);
+  await expect(box, `${name} on /emails/settings to put it back`).toBeAttached({ timeout: 120_000 });
+  if (await box.isChecked() !== on) await setToggle(page, name, on);
+}
+
 test('POP3 on and off opens and closes port 110', async ({ page }) => {
   // two mail server restarts plus the polls, a slow restart ran past 10 minutes
   test.setTimeout(900_000);
@@ -38,8 +47,7 @@ test('POP3 on and off opens and closes port 110', async ({ page }) => {
     await setToggle(page, 'ENABLE_POP3', wasOn);
     await expect.poll(() => portOpen(110), { timeout: 300_000, intervals: [5_000] }).toBe(wasOn);
   } finally {
-    await page.goto('/emails/settings');
-    if (await page.locator('input[type="checkbox"][name="ENABLE_POP3"]').isChecked() !== wasOn) await setToggle(page, 'ENABLE_POP3', wasOn);
+    await putBack(page, 'ENABLE_POP3', wasOn);
   }
 });
 
@@ -56,7 +64,6 @@ test('IMAP on and off opens and closes port 143', async ({ page }) => {
     await setToggle(page, 'ENABLE_IMAP', wasOn);
     await expect.poll(() => portOpen(143, '* OK'), { timeout: 240_000, intervals: [5_000] }).toBe(wasOn);
   } finally {
-    await page.goto('/emails/settings');
-    if (await page.locator('input[type="checkbox"][name="ENABLE_IMAP"]').isChecked() !== wasOn) await setToggle(page, 'ENABLE_IMAP', wasOn);
+    await putBack(page, 'ENABLE_IMAP', wasOn);
   }
 });
