@@ -64,13 +64,14 @@ export default defineConfig({
         storageState: SESSION_MODERN,
       },
     },
-    // installers one at a time, next to the parallel tests
+    // installers next to the parallel tests, 3 at a time: the panel runs several installs of an account at once
+    // (each locks only its own folder, every installer spec has its own domain)
     {
       name: 'installers',
       testDir: './tests',
       testMatch: INSTALLER_SPECS,
       dependencies: ['setup'],
-      workers: 1,
+      workers: 3,
       metadata: { menuStyle: 'modern' },
       use: {
         storageState: SESSION_MODERN,
