@@ -30,13 +30,19 @@ test('sidebar open/close', async ({ page }) => {
   await expect(html).toHaveClass(/sidebar-open/);
   await expect(sidebar).toBeVisible();
 
+  const width = async () => (await sidebar.boundingBox())?.width ?? 0;
+  const open = await width();
+
+  // closed on desktop the sidebar shrinks to a 4rem icon rail, the labels go away
   await page.locator('#sidebar_toggle_button').click();
   await expect(html).not.toHaveClass(/sidebar-open/);
-  await expect(sidebar).not.toBeVisible();
+  await expect.poll(width).toBeLessThan(80);
+  await expect(sidebar.locator('[data-nav-text]').first()).toBeHidden();
 
   await page.locator('#sidebar_toggle_button').click();
   await expect(html).toHaveClass(/sidebar-open/);
   await expect(sidebar).toBeVisible();
+  await expect.poll(width).toBeGreaterThanOrEqual(open - 1);
 
   console.log('sidebar toggle working');
 });
