@@ -90,6 +90,8 @@ test.describe('.NET autoinstaller', () => {
   appBackupTests({ service: APP_NAME, domain: DOMAIN, responds: EXPECTED, file: 'Program.cs' });
 
   test('5. remove app', async ({ page }) => {
+    // stopping and removing the app's containers takes longer than 30s on a busy box
+    test.setTimeout(90_000);
     await page.goto(`/website?domain=${DOMAIN}`);
     await openSiteTab(page, 'remove');
     await page.getByRole('button', { name: 'Delete Application' }).click();

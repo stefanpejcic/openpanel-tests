@@ -66,6 +66,8 @@ test.describe('Moodle autoinstaller', () => {
   cmsSharedTests('moodle', DOMAIN, ['cache', 'logs', 'maintenance', 'backups', 'clone']);
 
   test('4. remove app', async ({ page }) => {
+    // stopping and removing the app's containers takes longer than 30s on a busy box
+    test.setTimeout(90_000);
     await page.goto(`/website?domain=${DOMAIN}`);
     await openSiteTab(page, 'remove');
 

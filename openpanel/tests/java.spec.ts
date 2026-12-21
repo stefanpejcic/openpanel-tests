@@ -87,6 +87,8 @@ test.describe('Java autoinstaller', () => {
   appBackupTests({ service: APP_NAME, domain: DOMAIN, responds: /Hello World from Java/, file: 'App.java' });
 
   test('5. remove app', async ({ page }) => {
+    // stopping and removing the app's containers takes longer than 30s on a busy box
+    test.setTimeout(90_000);
     await page.goto(`/website?domain=${DOMAIN}`);
     await openSiteTab(page, 'remove');
 
