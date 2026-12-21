@@ -4,9 +4,6 @@ import os from 'os';
 import path from 'path';
 import { bulkRun, bulkSelect, bulkSelectAllAndClear } from '../helpers';
 
-// known bug, remove once fixed
-test.skip(true, 'https://github.com/stefanpejcic/OpenPanel/issues/1205 MongoDB 8.0 does not start on kernel 6.19+');
-
 async function navigateToMongoDBPage(page: any) {
   await page.goto('/mongodb');
   await expect(page).toHaveURL(/mongodb/);
