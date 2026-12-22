@@ -857,7 +857,7 @@ test.describe('GET /api/crons/log', () => {
 
 mdescribe('/api/crons create -> update -> delete lifecycle', () => {
   const comment = rand('pwcron');
-  const job = { schedule: '0 3 * * *', command: 'echo playwright-test', container: 'php' };
+  const job = { schedule: '0 0 3 * * *', command: 'echo playwright-test', container: 'php' };
 
   test('POST creates a job', async () => {
     const res = await api.post('/api/crons', { data: { ...job, comment } });
@@ -866,7 +866,7 @@ mdescribe('/api/crons create -> update -> delete lifecycle', () => {
   });
 
   test('PATCH updates the job', async () => {
-    const newSchedule = '0 4 * * *';
+    const newSchedule = '0 0 4 * * *';
     const res = await api.patch('/api/crons', {
       data: {
         ...job, schedule: newSchedule,
