@@ -25,7 +25,11 @@ async function navigateToFiles(page: any) {
 }
 
 async function navigateToSubdir(page: any) {
-  	await page.goto(`/files/${TEST_SUBDIR}`);
+  // a folder that isn't there yet sends the file manager back to the root, and the cleanup below would empty the root
+  await expect(async () => {
+    await page.goto(`/files/${TEST_SUBDIR}`);
+    expect(new URL(page.url()).pathname.replace(/\/+$/, '')).toBe(`/files/${TEST_SUBDIR}`);
+  }).toPass({ timeout: 30_000, intervals: [1_000, 2_000, 3_000] });
 }
 
 async function enableOwnerColumn(page: any) {
@@ -157,7 +161,9 @@ async function cleanupSubdir(page: any) {
     page.locator(`#filemanager_table tbody tr[data-file="${TEST_DIR}"]`)
   ).toBeVisible();
 
-  // Select all items inside test subdirectory
+  // Select all items inside test subdirectory, only there and only with its own two items listed: permanent delete of the root removes every site
+  expect(new URL(page.url()).pathname.replace(/\/+$/, '')).toBe(`/files/${TEST_SUBDIR}`);
+  await expect(page.locator('#filemanager_table tbody tr[data-file]')).toHaveCount(2);
   await page.locator('#SelectAll-button').click();
 
   // Permanently delete selected items (skip Trash)
