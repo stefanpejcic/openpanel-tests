@@ -176,25 +176,30 @@ test('wp-admin - install scrollchart plugin', async ({ page }) => {
 });
 
 test('wp-admin - upload media', async ({ page }) => {
-  test.setTimeout(5 * 60 * 1000);
+  test.setTimeout(6 * 60 * 1000);
   // 5 MB of plain text, a .txt WordPress accepts without image processing, unique per run
   const name = `quota-upload-${process.env.TEST_RUN_ID || Date.now()}.txt`;
   const line = 'openpanel quota upload test '.repeat(4) + '\n';
   const buffer = Buffer.from(line.repeat(Math.ceil((5 * 1024 * 1024) / line.length)));
 
-  // the plain form instead of the drag and drop uploader, the domain's rate limit can answer 429 for a bit after the earlier tests
+  // the plain form instead of the drag and drop uploader. The domain's rate limit can answer 429 for a bit after the
+  // earlier tests, to the form, the upload or the list, so each of them is tried again
   await expect(async () => {
     await page.goto(`${WP_ADMIN.url}/media-new.php?browser-uploader`, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await expect(page.locator('#async-upload')).toBeAttached({ timeout: 10000 });
-  }).toPass({ timeout: 150000, intervals: [10000] });
-  await page.locator('#async-upload').setInputFiles({ name, mimeType: 'text/plain', buffer });
-  await Promise.all([
-    // the upload goes through the site's own php, over a minute while the installers load the server
-    page.waitForURL(/upload\.php/, { timeout: 150000 }),
-    page.locator('#html-upload').click(),
-  ]);
+    await page.locator('#async-upload').setInputFiles({ name, mimeType: 'text/plain', buffer });
+    const [res] = await Promise.all([
+      // the upload goes through the site's own php, over a minute while the installers load the server
+      page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/media-new.php'), { timeout: 150000 }),
+      page.locator('#html-upload').click(),
+    ]);
+    expect(res.status(), 'upload answered').toBe(302);
+  }).toPass({ timeout: 200000, intervals: [10000] });
 
-  await page.goto(`${WP_ADMIN.url}/upload.php?mode=list&s=${encodeURIComponent(name.replace(/\.txt$/, ''))}`, { waitUntil: 'domcontentloaded' });
+  await expect(async () => {
+    const res = await page.goto(`${WP_ADMIN.url}/upload.php?mode=list&s=${encodeURIComponent(name.replace(/\.txt$/, ''))}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    expect(res?.status(), 'list answered').toBe(200);
+  }).toPass({ timeout: 60000, intervals: [10000] });
   await expect(page.locator('#the-list')).toContainText(name.replace(/\.txt$/, ''), { timeout: 30000 });
   console.log(`SUCCESS: ${name} (${buffer.length} bytes) is in the media library`);
 });
