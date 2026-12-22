@@ -1235,7 +1235,7 @@ mdescribe('/api/mysql database + user + grants lifecycle', () => {
   });
 });
 
-// POST /api/mysql/remote-access toggle is in serial/api_mysql_remote.spec.ts, it restarts mysql
+// POST /api/mysql/remote-access toggle is in serial/api_db_remote.spec.ts, it restarts mysql
 
 // ---------------------------------------------------------------------------
 // /api/postgresql lifecycle (mirrors mysql.py)
@@ -1339,18 +1339,7 @@ mdescribe('/api/postgresql database + user + grants lifecycle', () => {
   });
 });
 
-mdescribe('POST /api/postgresql/remote-access toggle', () => {
-  test('flips the setting and flips it back', async () => {
-    const before = await (await api.get('/api/postgresql/remote-access')).json();
-    const flipRes = await api.post('/api/postgresql/remote-access', {
-      data: { action: before.enabled ? 'disable' : 'enable' },
-    });
-    expect(flipRes.status()).toBe(200);
-    await api.post('/api/postgresql/remote-access', {
-      data: { action: before.enabled ? 'enable' : 'disable' },
-    });
-  });
-});
+// POST /api/postgresql/remote-access toggle is in serial/api_db_remote.spec.ts, it restarts postgres
 
 // ---------------------------------------------------------------------------
 // /api/inodes, /api/disk-usage — read-only, path-traversal guarded
