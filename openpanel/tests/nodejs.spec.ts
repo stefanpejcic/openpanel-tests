@@ -147,9 +147,12 @@ test.describe('Node.js autoinstaller', () => {
   test('6. app logs', async ({ page }) => {
     await page.goto(`/website?domain=${DOMAIN}`);
     // route takes the service name, not the domain
-    const res = await page.request.get(`/pm2/logs/${APP_NAME}`);
-    expect(res.status()).toBe(200);
-    expect((await res.text()).trim().length).toBeGreaterThan(0);
+    // step 5 just recreated the container, its first line can take a moment to reach the log
+    await expect.poll(async () => {
+      const res = await page.request.get(`/pm2/logs/${APP_NAME}`);
+      expect(res.status()).toBe(200);
+      return (await res.text()).trim().length;
+    }, { timeout: 30_000, intervals: [2000] }).toBeGreaterThan(0);
   });
 
   appBackupTests({ service: APP_NAME, domain: DOMAIN, responds: /Hello World from Node/, file: 'package.json' });
