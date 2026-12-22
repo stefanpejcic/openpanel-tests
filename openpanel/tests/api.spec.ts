@@ -857,9 +857,12 @@ test.describe('GET /api/crons/log', () => {
 
 mdescribe('/api/crons create -> update -> delete lifecycle', () => {
   const comment = rand('pwcron');
-  const job = { schedule: '0 0 3 * * *', command: 'echo playwright-test', container: 'php' };
+  const job = { schedule: '0 0 3 * * *', command: 'echo playwright-test', container: '' };
 
   test('POST creates a job', async () => {
+    // a container the account has, the panel refuses any other
+    const containers: string[] = (await (await api.get('/api/crons')).json()).containers ?? [];
+    job.container = containers.find(c => /^php/.test(c)) ?? containers.find(c => c !== 'cron') ?? 'apache';
     const res = await api.post('/api/crons', { data: { ...job, comment } });
     expect(res.status()).toBe(201);
     expect((await res.json()).job).toMatchObject({ comment });
@@ -975,12 +978,14 @@ test.describe('GET /api/ftp/configuration/:type/:account', () => {
 });
 
 mdescribe('/api/ftp create -> update -> delete lifecycle', () => {
-  const username = `${rand('pwftp')}@${TEST_DOMAIN}`;
+  const local = rand('pwftp');
+  const username = `${local}@${TEST_DOMAIN}`;
   const password = 'Sup3rSecretPW!23';
 
   test('POST creates an account', async () => {
+    // the API takes the part before @, it adds the domain itself
     const res = await api.post('/api/ftp', {
-      data: { username, password, domain: TEST_DOMAIN, path: '/var/www/html/' },
+      data: { username: local, password, domain: TEST_DOMAIN, path: '/var/www/html/' },
     });
     expect([201, 503]).toContain(res.status());
     test.skip(res.status() === 503, 'FTP service not running on this panel');
