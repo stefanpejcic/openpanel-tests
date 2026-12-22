@@ -157,6 +157,8 @@ test('edit cpu, ram and toggle container state for all rows', async ({ page }) =
     if (service === 'cron') continue;
     // restart-loops on kernel 6.19+, so the panel can't change it, https://github.com/stefanpejcic/OpenPanel/issues/1205
     if (service === 'mongodb') continue;
+    // starts only once the account has an onion domain, domains-add writes the torrc it mounts
+    if (service === 'tor') continue;
     console.log(`editing container ${service}`);
 
     // 1. EDIT CPU
