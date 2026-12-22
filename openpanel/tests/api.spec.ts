@@ -1346,7 +1346,9 @@ mdescribe('/api/postgresql database + user + grants lifecycle', () => {
 // ---------------------------------------------------------------------------
 test.describe('GET /api/inodes', () => {
   test('returns entries sorted by inode_count', async () => {
-    const res = await api.get('/api/inodes');
+    // counts every file of the home (2s idle, over 30s while the installers write theirs)
+    test.setTimeout(120_000);
+    const res = await api.get('/api/inodes', { timeout: 110_000 });
     expect([200, 500]).toContain(res.status());
     if (res.status() === 200) {
       expect(Array.isArray((await res.json()).entries)).toBe(true);
