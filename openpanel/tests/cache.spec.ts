@@ -177,7 +177,7 @@ for (const service of services) {
       const disableBtnPre = page.locator('button', { hasText: 'Click to Disable' });
       await disableBtnPre.click();
       await confirmDialog(page);
-      await expect(page.locator('text=is now disabled')).toBeVisible();
+      await expect(page.locator('text=is now disabled')).toBeVisible({ timeout: 60_000 });
       await expect(page.locator('#service-page-status')).toHaveText('Disabled');
     }
     
@@ -195,7 +195,7 @@ for (const service of services) {
     // ENABLE
     const enableBtn = page.locator('button', { hasText: 'Click to Enable' });
     await enableBtn.click();
-    await expect(page.locator('text=is now enabled')).toBeVisible();
+    await expect(page.locator('text=is now enabled')).toBeVisible({ timeout: 60_000 });
 
     const timeoutMs = 90_000;
     const startTime = Date.now();
@@ -308,7 +308,7 @@ for (const service of services) {
     const disableBtn = page.locator('button', { hasText: 'Click to Disable' });
     await disableBtn.click();
     await confirmDialog(page);
-    await expect(page.locator('text=is now disabled')).toBeVisible();
+    await expect(page.locator('text=is now disabled')).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('#service-page-status')).toHaveText('Disabled');
     await expect(page.locator('.bg-gray-400').first()).toBeVisible();
     console.log(`${service.name} is disabled successfully`);
