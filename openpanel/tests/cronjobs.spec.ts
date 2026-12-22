@@ -169,6 +169,8 @@ test('edit job', async ({ page }) => {
 });
 
 test('delete job', async ({ page }) => {
+  // the last job's delete also stops the cron container, which waits for the account's other compose operations
+  test.setTimeout(120_000);
   await jobTable(page);
   const row = jobRow(page, UPDATED_JOB);
   await expect(row).toBeVisible();
@@ -178,7 +180,7 @@ test('delete job', async ({ page }) => {
   const confirm = row.locator('button[title="Confirm"]');
   await expect(confirm).toBeVisible();
   await confirm.click();
-  await expect(page.getByText('Cron job was successfully deleted.')).toBeVisible();
+  await expect(page.getByText('Cron job was successfully deleted.')).toBeVisible({ timeout: 90_000 });
   await jobList(page);
   await expect(jobRow(page, UPDATED_JOB)).toHaveCount(0);
 });
