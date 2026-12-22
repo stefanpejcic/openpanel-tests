@@ -107,8 +107,8 @@ async function setLimit(page: Page, row: Locator, kind: 'cpu' | 'ram', value: st
     page.waitForResponse(resp =>
       resp.url().includes(`/containers/${kind}/`) && resp.request().method() === 'POST'
     , { timeout: 120_000 }),
-    // Enter submits the same form, the submit button hides with the hover like the edit link above
-    input.press('Enter'),
+    // the form itself: its button and input hide with the row hover like the edit link above, a click or Enter timed out
+    cell.locator('form').evaluate((f: HTMLFormElement) => f.requestSubmit()),
   ]);
   await expect(input).toBeHidden();
   return before;

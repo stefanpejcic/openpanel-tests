@@ -36,6 +36,7 @@ test('restart mysql from services', async ({ page }) => {
   await Promise.all([page.waitForLoadState('domcontentloaded'), restart.evaluate((b: HTMLButtonElement) => b.click())]);
   await expect(page.locator('body')).toContainText(new RegExp(`${service} service is now restarted`, 'i'), { timeout: 120_000 });
   console.log(`${service} restarted`);
+  const restartedAt = Date.now();
 
   // started over: running with an uptime in seconds, and the server accepts connections again
   await expect(async () => {
@@ -44,9 +45,11 @@ test('restart mysql from services', async ({ page }) => {
     // the container's healthcheck runs every 2 minutes, until the first one the list says "Starting" while the
     // server already takes connections; the /mysql check below is what says it's up
     expect(text).toMatch(/running|starting/i);
-    // the list counts in whole minutes, started over means less uptime than before (or under a minute)
+    // the list counts in whole minutes: started over means no more uptime than the time since the restart, plus the
+    // minute it rounds to ("1 minutes" before and after failed once mariadb took over a minute to answer again)
     const after = uptimeSeconds(text);
-    expect(after < 60 || after < uptimeSeconds(before), `uptime didn't start over: ${before} -> ${text}`).toBe(true);
+    const since = (Date.now() - restartedAt) / 1000;
+    expect(after < 60 || after <= since + 60, `uptime didn't start over: ${before} -> ${text}`).toBe(true);
     await page.goto('/mysql');
     await expect(page.locator('body')).toContainText(/total databases:\s*\d+|create your first database/i, { timeout: 10_000 });
     await expect(page.locator('body')).toContainText(/Version:/i, { timeout: 5_000 });
