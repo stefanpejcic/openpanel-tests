@@ -1235,21 +1235,7 @@ mdescribe('/api/mysql database + user + grants lifecycle', () => {
   });
 });
 
-// remote-access toggles a real exposed port for the whole MySQL instance —
-// opt-in only, and always restore state in the same test.
-mdescribe('POST /api/mysql/remote-access toggle', () => {
-  test('flips the setting and flips it back', async () => {
-    const before = await (await api.get('/api/mysql/remote-access')).json();
-    const flipRes = await api.post('/api/mysql/remote-access', {
-      data: { action: before.enabled ? 'disable' : 'enable' },
-    });
-    expect(flipRes.status()).toBe(200);
-    const restoreRes = await api.post('/api/mysql/remote-access', {
-      data: { action: before.enabled ? 'enable' : 'disable' },
-    });
-    expect(restoreRes.status()).toBe(200);
-  });
-});
+// POST /api/mysql/remote-access toggle is in serial/api_mysql_remote.spec.ts, it restarts mysql
 
 // ---------------------------------------------------------------------------
 // /api/postgresql lifecycle (mirrors mysql.py)
