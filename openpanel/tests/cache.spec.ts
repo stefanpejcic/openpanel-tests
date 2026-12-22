@@ -167,7 +167,7 @@ if ($res === false) {
 
 for (const service of services) {
   test(service.name, async ({ page }) => {
-    test.setTimeout(3 * 60_000); // room for the 90s Running wait plus the healthcheck, elasticsearch is slow to boot
+    test.setTimeout(6 * 60_000); // room for the Running wait plus the healthcheck, elasticsearch is slow to boot
 
     // PRE-CLEANUP: ensure service is disabled before starting
     await navigateToPage(page, service.name);
@@ -197,7 +197,8 @@ for (const service of services) {
     await enableBtn.click();
     await expect(page.locator('text=is now enabled')).toBeVisible({ timeout: 60_000 });
 
-    const timeoutMs = 90_000;
+    // elasticsearch boots in 40s on an idle server, almost 3 minutes on its one CPU while the other specs run
+    const timeoutMs = ['elasticsearch', 'opensearch'].includes(service.name) ? 210_000 : 90_000;
     const startTime = Date.now();
     let isRunning = false;
     
