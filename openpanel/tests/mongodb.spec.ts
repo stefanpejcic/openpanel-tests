@@ -133,7 +133,8 @@ test('database wizard', async ({ page }) => {
   await page.getByRole('button', { name: 'Create DB, User, and Grant Role' }).click();
   await expect(page.getByText('Successfully created database')).toBeVisible();
   await expect(page).toHaveURL(/mongodb/);
-  const row = page.locator('#databases-table tr', { hasText: 'mongo_proba' });
+  // the user's role on it is a row too, both name the database
+  const row = page.locator('#databases-table tr', { hasText: 'mongo_proba' }).first();
   await expect(row).toContainText(/mongo_proba/i);
   console.log('mongodb database wizard is working');
 });
