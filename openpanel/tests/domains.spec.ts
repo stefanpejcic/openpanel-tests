@@ -185,6 +185,8 @@ test('vhost editor', async ({ page }) => {
 });
 
 test('change docroot', async ({ page }) => {
+  // the site is polled for up to 80s below, the default 30s ended the test first
+  test.setTimeout(3 * 60_000);
   const NEW_FOLDER = `folder_${Math.random().toString(36).substring(7)}`;
   
   // 1. Create a dummy PHP file in the new folder
@@ -212,22 +214,13 @@ test('change docroot', async ({ page }) => {
   await expect(domainRow.locator('td', { hasText: NEW_FOLDER })).toBeVisible();
   console.log(`docroot change visible in table`);
 
-  // 4. Open the domain in browser and verify PHP execution
-  await page.goto(`https://${DOMAIN}/testing.php`);
+  // 4. Open the domain in browser and verify PHP execution; the webserver reloads the vhost right after the change
+  // and a load in that moment is aborted (ERR_ABORTED), so a failed load is retried like a stale page
   const locator = page.getByText(`File is shown from folder: ${NEW_FOLDER}`);
-  
-  const timeout = 80000;
-  const start = Date.now();
-  
-  while (Date.now() - start < timeout) {
-    if (await locator.isVisible()) {
-      break;
-    }
-  
-    await page.waitForTimeout(1000);
-    await page.reload();
-  }
-  await expect(locator).toBeVisible();  
+  await expect(async () => {
+    await page.goto(`https://${DOMAIN}/testing.php`, { timeout: 15_000 });
+    await expect(locator).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 80_000, intervals: [2_000] });
   console.log('docroot change is fully working');
 
   // revert

@@ -189,7 +189,8 @@ test('wp-admin - upload media', async ({ page }) => {
   }).toPass({ timeout: 150000, intervals: [10000] });
   await page.locator('#async-upload').setInputFiles({ name, mimeType: 'text/plain', buffer });
   await Promise.all([
-    page.waitForURL(/upload\.php/, { timeout: 60000 }),
+    // the upload goes through the site's own php, over a minute while the installers load the server
+    page.waitForURL(/upload\.php/, { timeout: 150000 }),
     page.locator('#html-upload').click(),
   ]);
 
