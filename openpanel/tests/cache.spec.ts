@@ -246,7 +246,9 @@ for (const service of services) {
       const proxyMiss = !!body?.includes('Proxy Error') || !!body?.includes('Bad Gateway');
       // a fresh opensearch/elasticsearch node reports red (or isn't listening yet) for a while after the container is Running, while its system indices start
       const searchStarting = /_FAIL:(status_red|could_not_reach_host)/.test(body ?? '');
-      if (!proxyMiss && !searchStarting) break;
+      // api.spec restarts the same services of this account in parallel, a refused connection is retried
+      const restarting = /_FAIL:.*Connection refused/i.test(body ?? '');
+      if (!proxyMiss && !searchStarting && !restarting) break;
       await page.waitForTimeout(5000);
     }
     const expectedOk = `${service.name.toUpperCase()}_OK`;
