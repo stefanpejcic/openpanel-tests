@@ -63,7 +63,8 @@ test('create account', async ({ page }) => {
   await page.locator('#directory-select').evaluate((el: HTMLInputElement, v) => { el.value = v; }, FTP_PATH); // folder picker input, copied into the hidden path on submit
   await page.getByRole('button', { name: /Create Account/i }).click();
   const created = page.locator('#ftpCreated');
-  await expect(created).toContainText(`${FTP_USER}@${FTP_DOMAIN}`);
+  // the server's first FTP account starts openadmin_ftp (sentinel stops it while there are none)
+  await expect(created).toContainText(`${FTP_USER}@${FTP_DOMAIN}`, { timeout: 60_000 });
   // the connect box has no Directory since a34226741 (clients land in the account root), the path is checked in the row below
   await expect(created.locator('a[href*="/ftp/configuration/filezilla/"]')).toBeVisible();
   await expect(created.locator('a[href*="/ftp/configuration/cyberduck/"]')).toBeVisible();
@@ -340,7 +341,7 @@ test('bulk actions', async ({ page }) => {
     await page.locator('#password').fill(FTP_PASS);
     await page.locator('#directory-select').evaluate((el: HTMLInputElement, v) => { el.value = v; }, FTP_PATH); // folder picker input, copied into the hidden path on submit
     await page.getByRole('button', { name: /Create Account/i }).click();
-    await expect(page.locator('#ftpCreated')).toContainText(account);
+    await expect(page.locator('#ftpCreated')).toContainText(account, { timeout: 60_000 });
   }
 
   await page.goto('/ftp');
