@@ -616,7 +616,8 @@ async function createDatabase(page: Page, name: string) {
   await page.locator('a[href="/mysql/new"]').first().click();
   await page.getByRole('textbox', { name: 'Database Name' }).fill(name);
   await page.getByRole('button', { name: 'Create Database' }).click();
-  await expect(page.locator('#dbCreated')).toContainText(name);
+  // waits for mariadb when another spec has just started or recreated it
+  await expect(page.locator('#dbCreated')).toContainText(name, { timeout: 60_000 });
 }
 
 async function createUser(page: Page, name: string) {
@@ -625,7 +626,7 @@ async function createUser(page: Page, name: string) {
   await page.getByRole('textbox', { name: 'Username*' }).fill(name);
   await page.getByRole('textbox', { name: 'Password*' }).fill('stefan94bulk');
   await page.getByRole('button', { name: 'Create User' }).click();
-  await expect(page.locator('#dbUserCreated')).toContainText(name);
+  await expect(page.locator('#dbUserCreated')).toContainText(name, { timeout: 60_000 });
 }
 
 test('bulk actions on databases', async ({ page }) => {

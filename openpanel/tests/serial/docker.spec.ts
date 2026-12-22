@@ -146,6 +146,8 @@ test('edit cpu, ram and toggle container state for all rows', async ({ page }) =
   // the config sets no action timeout, so cap every click/hover here and the whole test at 30 min
   test.setTimeout(30 * 60_000);
   page.setDefaultTimeout(30_000);
+  // the page lists every container with its stats, 1s idle but over 30s at the end of a round next to the php builds
+  page.setDefaultNavigationTimeout(90_000);
   await page.goto('/containers');
 
   const rows = page.locator('#containers-table tr.domain_row');
