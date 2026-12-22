@@ -172,7 +172,8 @@ for (const service of services) {
     // PRE-CLEANUP: ensure service is disabled before starting
     await navigateToPage(page, service.name);
     const initialStatus = await page.locator('#service-page-status').textContent();
-    if (initialStatus?.trim() === 'Running') {
+    // Starting too: another spec may have just started it and its healthcheck hasn't passed yet
+    if (['Running', 'Starting'].includes(initialStatus?.trim() ?? '')) {
       const disableBtnPre = page.locator('button', { hasText: 'Click to Disable' });
       await disableBtnPre.click();
       await confirmDialog(page);
