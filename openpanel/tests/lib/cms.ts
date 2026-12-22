@@ -10,7 +10,8 @@ export type CmsFeature = 'cache' | 'logs' | 'versions' | 'maintenance' | 'backup
 
 const NOT_MINE = 'definitely-not-owned-domain.example';
 
-export function cmsSharedTests(slug: string, domain: string, features: CmsFeature[], opts: { docroot?: string; responds?: RegExp } = {}) {
+// path: a page anyone may open, Drupal's standard profile makes / the admin welcome page (403 for visitors) until there's content
+export function cmsSharedTests(slug: string, domain: string, features: CmsFeature[], opts: { docroot?: string; responds?: RegExp; path?: string } = {}) {
   const docroot = opts.docroot ?? `/var/www/html/${domain}`;
   const site = `domain=${encodeURIComponent(domain)}&docroot=${encodeURIComponent(docroot)}`;
   const has = (f: CmsFeature) => features.includes(f);
@@ -86,7 +87,7 @@ export function cmsSharedTests(slug: string, domain: string, features: CmsFeatur
       expect(bad.status).toBe(400);
       const other = await panelFetch(page, 'POST', `/${slug}/maintenance?domain=${NOT_MINE}&docroot=${encodeURIComponent(docroot)}`, { action: 'enable' }, { form: true });
       expect(other.status).toBe(400);
-      await waitForSite(page, `https://${domain}/`, opts.responds);
+      await waitForSite(page, `https://${domain}${opts.path ?? '/'}`, opts.responds);
     });
   }
 
@@ -118,7 +119,7 @@ export function cmsSharedTests(slug: string, domain: string, features: CmsFeatur
       await page.goto(`/website?domain=${domain}`);
       const r = await panelFetch(page, 'POST', `/${slug}/backup/restore/${domain}?docroot=${encodeURIComponent(docroot)}&backup_date=${encodeURIComponent(date)}`);
       expect(r.status, r.text.slice(0, 500)).toBe(200);
-      await waitForSite(page, `https://${domain}/`, opts.responds);
+      await waitForSite(page, `https://${domain}${opts.path ?? '/'}`, opts.responds);
     });
 
     test(`${slug}: backup routes refuse other domains and odd input`, async ({ page }) => {

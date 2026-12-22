@@ -62,7 +62,7 @@ test.describe('Drupal autoinstaller', () => {
 
 
   // cache, logs, maintenance, backups... the routes every cms app shares
-  cmsSharedTests('drupal', DOMAIN, ['cache', 'logs', 'maintenance', 'backups', 'clone']);
+  cmsSharedTests('drupal', DOMAIN, ['cache', 'logs', 'maintenance', 'backups', 'clone'], { path: '/user/login' });
 
   test('5. remove app', async ({ page }) => {
     // stopping and removing the app's containers takes longer than 30s on a busy box
