@@ -42,7 +42,7 @@ jobs:
       - name: Install Playwright
         run: |
           npm init -y >/dev/null
-          npm install --no-audit --no-fund @playwright/test dotenv basic-ftp otplib
+          npm install --no-audit --no-fund @playwright/test dotenv basic-ftp otplib jsqr pngjs
           npx playwright install --with-deps chromium
 
       - name: Run OS install test

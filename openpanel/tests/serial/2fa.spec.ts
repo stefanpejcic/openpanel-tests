@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { generate } from 'otplib';
-import { confirmDialog, serialAccount, withProjectPage } from '../../helpers';
+import jsQR from 'jsqr';
+import { PNG } from 'pngjs';
+import { confirmDialog, panelOlderThan, serialAccount, withProjectPage } from '../../helpers';
 
 const { username: USERNAME, password: PASSWORD } = serialAccount();
 
@@ -13,7 +15,51 @@ test.afterAll(async ({ browser }, testInfo) => {
       await disable.click();
       await expect(page.getByText('2FA is currently disabled')).toBeVisible();
     }
+    const cancelSetup = page.getByRole('button', { name: 'Cancel setup' });
+    if (await cancelSetup.isVisible()) {
+      await cancelSetup.click();
+      await expect(page.locator('button:has-text("Click to enable 2FA")')).toBeVisible();
+    }
   });
+});
+
+// what a phone sees: the code with the page around it, a bit out of focus and tilted; null when it can't be read
+async function scanLikePhone(page: Page): Promise<string | null> {
+  const qr = page.locator('#qrcode');
+  await qr.scrollIntoViewIfNeeded();
+  const box = (await qr.boundingBox())!;
+  const m = 60;
+  const x = Math.max(0, box.x - m), y = Math.max(0, box.y - m);
+  const shot = await page.screenshot({ clip: { x, y, width: box.x + box.width + m - x, height: box.y + box.height + m - y } });
+  const camera = await page.context().newPage();
+  try {
+    await camera.setContent(`<body style="margin:60px"><img style="filter:blur(1.3px);transform:rotate(7deg)" src="data:image/png;base64,${shot.toString('base64')}">`);
+    const png = PNG.sync.read(await camera.screenshot({ scale: 'css' }));
+    return jsQR(new Uint8ClampedArray(png.data), png.width, png.height)?.data ?? null;
+  } finally {
+    await camera.close();
+  }
+}
+
+// OpenPanel#1519: the code was right but too dense, phones couldn't read it
+test('QR code can be scanned in light and dark mode', async ({ page }) => {
+  test.skip(await panelOlderThan(page, '2.0.41'), 'the QR code is readable since 2.0.41');
+  await page.goto('/account/2fa');
+  const cancelSetup = page.getByRole('button', { name: 'Cancel setup' });
+  if (!(await cancelSetup.isVisible())) await page.click('button:has-text("Click to enable 2FA")');
+  await expect(cancelSetup).toBeVisible();
+  const secret = (await page.locator('#initiallyhiddencode').textContent())!.trim();
+  // qrcodejs draws on a canvas and then shows it as an image
+  await expect(page.locator('#qrcode img')).toBeVisible();
+  for (const dark of [false, true]) {
+    await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark);
+    const text = await scanLikePhone(page);
+    expect(text, `QR code read in ${dark ? 'dark' : 'light'} mode`).not.toBeNull();
+    const uri = new URL(text!);
+    expect(uri.protocol + '//' + uri.host).toBe('otpauth://totp');
+    expect(uri.searchParams.get('secret')).toBe(secret);
+    expect(uri.searchParams.get('issuer')).toBeTruthy();
+  }
 });
 
 // ENABLE

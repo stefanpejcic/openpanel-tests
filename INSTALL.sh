@@ -110,7 +110,7 @@ if [ ! -f package.json ]; then
 fi
 
 npm install --yes @playwright/test
-npm install --yes dotenv basic-ftp otplib
+npm install --yes dotenv basic-ftp otplib jsqr pngjs
 
 # Playwright itself is non-interactive.
 npx --yes playwright install --with-deps
