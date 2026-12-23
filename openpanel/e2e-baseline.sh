@@ -9,6 +9,7 @@
 #   - every module of the default feature set is enabled (missing ones added, nothing turned off)
 #   - the test account is on the "Developer plus" plan, made again from scratch when a password was given,
 #     the same for a second account the serial specs run on (SERIAL_USERNAME, default <username>2), printed for .env
+#   - the file agent and the mail server start like on a new server (no zones dir yet, nobody ever suspended)
 #   - a new random SSH user, folder and key for the backup restore test, printed as BACKUP_SSH_* lines for .env
 
 set -u
@@ -114,6 +115,42 @@ reset_account "$USER_NAME" "${PANEL_EMAIL:-$USER_NAME@example.com}"
 # the serial specs (tests/serial/) change things account-wide, on their own account they run next to the parallel ones
 if [ -n "${PANEL_PASSWORD:-}" ]; then
     reset_account "$SERIAL_NAME" "$SERIAL_NAME@example.com"
+fi
+
+# a new server has no zones dir until its first domain, after the file agent started. This box always has one, so the
+# suite missed that the agent then never sees a zone: start the agent without the dir and put it back after
+ZONES=/etc/bind/zones
+AGENT_SOCK=/run/openpanel/fs/.system.sock
+[ -d "$ZONES.e2e" ] && [ ! -e "$ZONES" ] && mv "$ZONES.e2e" "$ZONES"
+if [ -S "$AGENT_SOCK" ] && [ -d "$ZONES" ] && [ ! -e "$ZONES.e2e" ]; then
+    echo "starting the system file agent without $ZONES"
+    trap '[ -d "$ZONES.e2e" ] && [ ! -e "$ZONES" ] && mv "$ZONES.e2e" "$ZONES"' EXIT
+    systemctl stop openpanel-fsagent-system.service
+    mv "$ZONES" "$ZONES.e2e"
+    opencli fs-agent --ping "$AGENT_SOCK" </dev/null >/dev/null || echo "the system file agent doesn't answer"
+    mv "$ZONES.e2e" "$ZONES"
+    trap - EXIT
+fi
+
+# the mail server sets the suspended lists up right when it starts with them there, the first suspend on a running one
+# is the case that broke, so start it without the lists unless some account is really suspended
+MAILDIR=/usr/local/mail/openmail
+SEND_LIST=$MAILDIR/docker-data/dms/config/postfix-send-access.cf
+if [ -e "$SEND_LIST" ] && ! grep -q REJECT "$SEND_LIST"; then
+    echo "recreating the mailserver without a list of suspended senders"
+    rm -f "$SEND_LIST"
+    # --force-recreate only restarted it, and a restarted mail server keeps its postfix config
+    (
+        cd "$MAILDIR" || exit 0
+        rc=$(podman ps --format '{{.Names}}' | grep -qx openadmin_roundcube && echo 1)
+        podman-compose down roundcube mailserver >/dev/null 2>&1
+        podman-compose up -d mailserver >/dev/null 2>&1
+        if [ -n "$rc" ]; then podman-compose up -d roundcube >/dev/null 2>&1; fi
+    )
+    for _ in $(seq 1 60); do
+        timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/587; head -c 4 <&3' 2>/dev/null | grep -q 220 && break
+        sleep 5
+    done
 fi
 
 # the suite's domains (SUITE_DOMAINS, SERIAL_DOMAIN from the workflow) are added here instead of one by one in the

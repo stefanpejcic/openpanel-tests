@@ -496,7 +496,7 @@ $(tail -15 <<<"$ua_out")
   pw_out=$(cd "$SCRIPT_DIR" && BASE_URL="$PANEL_URL" PANEL_USERNAME="testinguser" PANEL_PASSWORD="testingpassword" \
     npx playwright test -c openpanel/playwright.config.ts --project=login --reporter=line 2>&1 &&
     BASE_URL="$PANEL_URL" PANEL_USERNAME="testinguser" PANEL_PASSWORD="testingpassword" \
-    npx playwright test -c openpanel/playwright.config.ts --project=tests --no-deps openpanel/tests/dashboard.spec.ts --grep "access dashboard" --reporter=line 2>&1)
+    npx playwright test -c openpanel/playwright.config.ts --project=tests --no-deps openpanel/tests/dashboard.spec.ts openpanel/tests/dns_filters.spec.ts --grep "access dashboard|dns zone editor lists" --reporter=line 2>&1)
   pw_rc=$?
   {
     echo "----- PLAYWRIGHT OUTPUT -----"

@@ -1,5 +1,5 @@
 import fs from 'fs';
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { bulkRun, bulkSelect, bulkSelectAllAndClear, ensureDomains } from '../helpers';
 
 // ─── Config ──────────────────────────────────────────────────────────────────
@@ -68,6 +68,61 @@ async function deleteEmail(page: Page, username: string, deleteEmails = false) {
 }
 
 // ─── Accounts list ───────────────────────────────────────────────────────────
+
+async function openWebmail(page: Page, button: Locator): Promise<Page> {
+  const popupPromise = page.waitForEvent('popup');
+  await button.click();
+  const popup = await popupPromise;
+  await popup.waitForLoadState('load');
+  expect(popup.url()).toBeTruthy();
+  await popup.waitForSelector('#mailboxlist', { timeout: 20_000 });
+  return popup;
+}
+
+// fills a new message and clicks Send, the caller checks what webmail answers
+async function composeAndSend(popup: Page, to: string, subject: string) {
+  // roundcube's first compose load can be slow, more so while other workers keep the server busy, so click again until it opens
+  await expect(async () => {
+    if (!(await popup.locator('#compose-subject').isVisible())) {
+      await popup.locator('a.compose, button.compose').first().click();
+    }
+    await expect(popup.locator('#compose-subject')).toBeVisible({ timeout: 30_000 });
+  }).toPass({ timeout: 90_000 });
+
+  // the visible token widget input, else the hidden textarea
+  const toInput = popup.locator('.token-input input, #compose-to .token-input, #compose_to .recipient input').first();
+  if (await toInput.isVisible().catch(() => false)) {
+    await toInput.fill(to);
+    await popup.keyboard.press('Enter');
+  } else {
+    await popup.locator('#_to').scrollIntoViewIfNeeded();
+    await popup.locator('#_to').pressSequentially(to, { delay: 50 });
+    await popup.keyboard.press('Enter');
+  }
+
+  await popup.locator('#compose-subject').fill(subject);
+
+  const bodyText = 'Automated Playwright send/receive test.';
+  const tinyFrame = popup.frameLocator('#composebody_ifr');
+  if (await tinyFrame.locator('body').isVisible().catch(() => false)) {
+    await tinyFrame.locator('body').fill(bodyText);
+  } else {
+    await popup.locator('#composebody').fill(bodyText);
+  }
+
+  await popup.locator('button.btn-primary.send').click();
+}
+
+async function setOutgoing(page: Page, address: string, value: 'suspend' | 'allow') {
+  await page.goto(`/emails/edit/${address}`);
+  // a form without changes isn't sent
+  if (await page.locator(`#${value}_outgoing`).isChecked()) return;
+  await page.locator(`#${value}_outgoing`).check();
+  await page.getByRole('button', { name: /update email settings/i }).click();
+  await expect(page.locator('#alert-1')).toContainText(/settings saved for email/i, { timeout: 15_000 });
+  await page.goto(`/emails/edit/${address}`);
+  await expect(page.locator(`#${value}_outgoing`)).toBeChecked();
+}
 
 test('emails accounts page loads and shows table', async ({ page }) => {
   await page.goto('/emails');
@@ -226,6 +281,26 @@ test('edit email — suspend outgoing', async ({ page }) => {
     const alert = page.locator('#alert-1');
     await expect(alert).toBeVisible({ timeout: 10000 });
     await expect(alert).toContainText(/settings saved for email/i);
+  }
+});
+
+// the page said Suspend while mail still went out over 587, so this sends one for real
+test('edit email — suspended outgoing mail is refused by the mail server', async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  const address = `${EMAILS[0]}@${DOMAIN}`;
+  await setOutgoing(page, address, 'suspend');
+  try {
+    await page.goto('/emails');
+    const popup = await openWebmail(page, page.locator(`table a[href$="/webmail/${address}"]`).first());
+    await composeAndSend(popup, address, `Playwright suspended ${Date.now()}`);
+
+    // the message goes away after a few seconds, the handle keeps its text
+    const answer = await popup.waitForSelector(
+      '#messagestack .confirmation, div.notice.confirmation, #messagestack .error, #messagestack .alert-danger', { timeout: 30_000 });
+    expect(await answer.textContent(), 'webmail\'s answer for a suspended account').toMatch(/smtp|access denied/i);
+    await popup.close();
+  } finally {
+    await setOutgoing(page, address, 'allow');
   }
 });
 
@@ -484,54 +559,9 @@ test('webmail autologin and send/receive', async ({ page }) => {
   const emailAddress = await webmailBtn.getAttribute('href').then(h => h!.split('/webmail/')[1]);
   expect(emailAddress).toBeTruthy();
 
-  // --- Open webmail popup ---
-  const popupPromise = page.waitForEvent('popup');
-  await webmailBtn.click();
-  const popup = await popupPromise;
-  await popup.waitForLoadState('load');
-  expect(popup.url()).toBeTruthy();
-
-  // --- Wait for Roundcube inbox to be ready ---
-  await popup.waitForSelector('#mailboxlist', { timeout: 20_000 });
-
-  // --- Click compose ---
-  // roundcube's first compose load can be slow, more so while other workers keep the server busy, so click again until it opens
-  await expect(async () => {
-    if (!(await popup.locator('#compose-subject').isVisible())) {
-      await popup.locator('a.compose, button.compose').first().click();
-    }
-    await expect(popup.locator('#compose-subject')).toBeVisible({ timeout: 30_000 });
-  }).toPass({ timeout: 90_000 });
-
-  // --- Fill To via the visible token widget input ---
-  const toInput = popup.locator('.token-input input, #compose-to .token-input, #compose_to .recipient input').first();
-  const hasTokenInput = await toInput.isVisible().catch(() => false);
-  if (hasTokenInput) {
-    await toInput.fill(emailAddress!);
-    await popup.keyboard.press('Enter');
-  } else {
-    // fallback: force into the hidden textarea
-    await popup.locator('#_to').scrollIntoViewIfNeeded();
-    await popup.locator('#_to').pressSequentially(emailAddress!, { delay: 50 });
-    await popup.keyboard.press('Enter');
-  }
-
-  // --- Subject ---
+  const popup = await openWebmail(page, webmailBtn);
   const subject = `Playwright self-send ${Date.now()}`;
-  await popup.locator('#compose-subject').fill(subject);
-
-  // --- Body ---
-  const bodyText = 'Automated Playwright send/receive test.';
-  const tinyFrame = popup.frameLocator('#composebody_ifr');
-  const hasHtmlEditor = await tinyFrame.locator('body').isVisible().catch(() => false);
-  if (hasHtmlEditor) {
-    await tinyFrame.locator('body').fill(bodyText);
-  } else {
-    await popup.locator('#composebody').fill(bodyText);
-  }
-
-  // --- Send ---
-  await popup.locator('button.btn-primary.send').click();
+  await composeAndSend(popup, emailAddress!, subject);
   await popup.waitForSelector('#messagestack .confirmation, div.notice.confirmation', {
     timeout: 15_000,
   });

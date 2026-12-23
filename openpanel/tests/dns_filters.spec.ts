@@ -1,5 +1,29 @@
 import { test, expect } from '@playwright/test';
-import { SUITE_DOMAINS } from '../helpers';
+import { SUITE_DOMAINS, ensureDomains } from '../helpers';
+
+test.beforeAll(async ({ browser }, testInfo) => {
+  await ensureDomains(browser, testInfo, SUITE_DOMAINS[0]);
+});
+
+// on a server whose first domain was added after the file agent started, every domain was listed with "No zone file"
+test('dns zone editor lists the zone of every suite domain', async ({ page }) => {
+  const res = await page.request.get('/domains/edit-dns-zone?output=json');
+  expect(res.status()).toBe(200);
+  const rows: { domain_url: string; zone_file_exists: boolean }[] = await res.json();
+  const suite = rows.filter(r => SUITE_DOMAINS.includes(r.domain_url));
+  expect(suite.map(r => r.domain_url)).toContain(SUITE_DOMAINS[0]);
+  expect(suite.filter(r => !r.zone_file_exists).map(r => r.domain_url), 'domains without a zone').toEqual([]);
+
+  await page.goto('/domains/edit-dns-zone');
+  const row = page.locator('tbody tr').filter({ hasText: SUITE_DOMAINS[0] }).first();
+  await expect(row).toBeVisible();
+  await expect(row).not.toContainText(/no zone file|uses the main domain/i);
+
+  await page.goto(`/domains/edit-dns-zone/${SUITE_DOMAINS[0]}`);
+  await expect(page).toHaveURL(new RegExp(`edit-dns-zone/${SUITE_DOMAINS[0]}`));
+  await expect(page.locator('#filemanager_table tr.domain_row').first()).toBeVisible();
+  console.log(`zones listed for ${suite.length} domains`);
+});
 
 // read only, so it runs with the parallel tests on a domain the setup always adds
 test('filter dns records by type', async ({ page }) => {
