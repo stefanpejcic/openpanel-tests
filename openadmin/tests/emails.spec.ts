@@ -485,7 +485,7 @@ test('emails reports page loads', async ({ page }) => {
 // ─── Track delivery ──────────────────────────────────────────────────────────
 
 test('track delivery lists emails and filters them', async ({ page }) => {
-  const loaded = page.waitForResponse(r => r.url().includes('/emails/track/data'));
+  const loaded = page.waitForResponse(r => r.url().includes('/emails/track?') && r.url().includes('output=json'));
   const res = await page.goto('/emails/track');
   // the module is not on by default
   test.skip(res?.status() !== 200 || !page.url().includes('/emails/track'), 'email_track is not enabled');

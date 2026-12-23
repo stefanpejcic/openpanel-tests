@@ -18,8 +18,12 @@ function portOpen(port: number, greeting = '+OK'): Promise<boolean> {
 }
 
 async function setToggle(page: Page, name: string, on: boolean) {
-  await page.goto('/emails/settings');
   const box = page.locator(`input[type="checkbox"][name="${name}"]`);
+  // the page has no switches while the mail server is still restarting
+  await expect(async () => {
+    await page.goto('/emails/settings');
+    await expect(box, `${name} on /emails/settings`).toBeAttached({ timeout: 3_000 });
+  }).toPass({ timeout: 120_000 });
   await box.setChecked(on, { force: true });
   await box.evaluate(el => (el as HTMLInputElement).form!.requestSubmit());
   await expect(page.getByText(/Configuration updated/)).toBeVisible({ timeout: 60_000 });
@@ -28,9 +32,11 @@ async function setToggle(page: Page, name: string, on: boolean) {
 // the setting goes back even when a check above failed, with a bounded wait: the page can be slow while the
 // mail server restarts, and an unbounded isChecked() used to burn the whole test timeout and hide the real failure
 async function putBack(page: Page, name: string, on: boolean) {
-  await page.goto('/emails/settings');
   const box = page.locator(`input[type="checkbox"][name="${name}"]`);
-  await expect(box, `${name} on /emails/settings to put it back`).toBeAttached({ timeout: 120_000 });
+  await expect(async () => {
+    await page.goto('/emails/settings');
+    await expect(box, `${name} on /emails/settings to put it back`).toBeAttached({ timeout: 3_000 });
+  }).toPass({ timeout: 120_000 });
   if (await box.isChecked() !== on) await setToggle(page, name, on);
 }
 

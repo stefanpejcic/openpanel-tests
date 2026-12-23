@@ -31,6 +31,8 @@ function imap(commands: string[]): Promise<string> {
       if (i === 0 && buf.includes('* OK')) next();
       else if (new RegExp(`a${i - 1} (OK|NO|BAD)`).test(buf)) next();
     });
+    // dovecot hangs up while it reloads, without this the promise never ended and the poll got one try
+    s.on('close', () => resolve(buf));
     s.on('error', () => resolve(buf));
   });
 }

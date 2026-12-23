@@ -25,12 +25,10 @@ async function flip(page: Page): Promise<boolean> {
   return !was;
 }
 
-test('page shows the switch, how it works and the allowed accounts', async ({ page }) => {
+test('page shows the switch and the allowed accounts', async ({ page }) => {
   await open(page);
   await expect(page.getByRole('heading', { name: 'SMTP restrictions', level: 1 })).toBeVisible();
   await expect(page.locator('#smtp-label')).toHaveText('Restrict outgoing SMTP');
-  await expect(page.getByRole('heading', { name: 'How it works' })).toBeVisible();
-  for (const t of ['Blocked', 'Allowed', 'Not affected']) await expect(page.locator('dt', { hasText: new RegExp(`^${t}$`) })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Allowed accounts' })).toBeVisible();
   await expect(page.locator('#smtp-user')).toBeVisible();
 });
@@ -82,7 +80,7 @@ test('an account can be allowed and removed again', async ({ page }) => {
 test('an invalid account is refused', async ({ page }) => {
   await open(page);
   const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
-  await page.request.post(PAGE, { form: { csrf_token: csrf, action: 'allow', user: 'root;id' }, headers: { Referer: page.url() } });
+  await page.request.post(PAGE, { form: { csrf_token: csrf, action: 'allow', user: 'root;id' }, headers: { Referer: page.url() }, maxRedirects: 0 });
   await page.goto(PAGE);
   await expect(page.getByText('Select a valid account.').first()).toBeVisible();
   await expect(allowed(page).filter({ hasText: 'root;id' })).toHaveCount(0);

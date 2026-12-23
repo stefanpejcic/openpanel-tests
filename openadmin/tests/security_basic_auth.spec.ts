@@ -74,11 +74,14 @@ test('basic auth protects OpenAdmin once it restarts', async ({ page, browser },
   const pass = 'Pw-Basic-Auth-2026!';
   const base = process.env.BASE_URL!;
 
-  const restartAdmin = async (p: typeof page) => {
+  // OpenAdmin hands its port to a new process and the old one answers until then, so wait for the status a visitor without the login gets
+  const restartAdmin = async (p: typeof page, want: number) => {
     await p.goto('/services');
     const csrf = await p.locator('input[name="csrf_token"]').first().inputValue();
     await p.request.post('/service/restart/admin', { form: { csrf_token: csrf }, headers: { Referer: p.url() }, timeout: 15_000 }).catch(() => null);
-    await expect.poll(async () => (await p.request.get('/login', { timeout: 5_000 }).catch(() => null))?.status() ?? 0, { timeout: 180_000, intervals: [3_000] }).not.toBe(0);
+    const anon = await browser.newContext({ ignoreHTTPSErrors: true });
+    await expect.poll(async () => (await anon.request.get(`${base}/login`, { timeout: 5_000 }).catch(() => null))?.status() ?? 0, { timeout: 180_000, intervals: [3_000] }).toBe(want);
+    await anon.close();
   };
   const setBasicAuth = async (p: typeof page, on: boolean) => {
     await p.goto('/security/basic_auth');
@@ -94,14 +97,14 @@ test('basic auth protects OpenAdmin once it restarts', async ({ page, browser },
   const withLogin = await ctx.newPage();
   try {
     await setBasicAuth(page, true);
-    await restartAdmin(withLogin);
+    await restartAdmin(withLogin, 401);
     const anon = await browser.newContext({ ignoreHTTPSErrors: true });
     expect((await anon.request.get(`${base}/login`)).status()).toBe(401);
     await anon.close();
     expect((await withLogin.request.get('/login')).status()).toBe(200);
   } finally {
     await setBasicAuth(withLogin, false);
-    await restartAdmin(withLogin);
+    await restartAdmin(withLogin, 200);
     await ctx.close();
   }
   const anon = await browser.newContext({ ignoreHTTPSErrors: true });
