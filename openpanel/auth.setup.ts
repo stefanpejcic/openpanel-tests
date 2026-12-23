@@ -3,6 +3,8 @@ import { AUTH_FILE, AUTH_FILE_MODERN, AUTH_FILE_SERIAL, SERIAL_ACCOUNT, SERIAL_D
 
 // one login per menu style, so a spec that logs out or ends sessions in one project can't log out the other
 setup('authenticate', async ({ browser }, testInfo) => {
+  // one slow first login must not stop the whole suite, everything depends on this
+  setup.setTimeout(120_000);
   if (!process.env.BASE_URL || !process.env.PANEL_USERNAME || !process.env.PANEL_PASSWORD) {
     throw new Error('BASE_URL, USERNAME and PASSWORD must be set in .env');
   }

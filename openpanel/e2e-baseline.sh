@@ -295,4 +295,13 @@ echo "E2E_CPUS=$(nproc)"
 # the account the serial specs log in to, with PANEL_PASSWORD
 id "$SERIAL_NAME" >/dev/null 2>&1 && echo "SERIAL_USERNAME=$SERIAL_NAME"
 
+# the port change above restarts the panel database, logins hung 31 s right after it: wait until it answers three times in a row
+ok=0
+for _ in $(seq 1 60); do
+    if mariadb --defaults-extra-file=/etc/my.cnf --connect-timeout=3 -D panel -N -B -e 'SELECT 1' >/dev/null 2>&1; then ok=$((ok + 1)); else ok=0; fi
+    [ "$ok" -ge 3 ] && break
+    sleep 2
+done
+[ "$ok" -ge 3 ] || echo "the panel database doesn't answer, logins will fail"
+
 echo "baseline ready"
