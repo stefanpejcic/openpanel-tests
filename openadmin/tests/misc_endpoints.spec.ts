@@ -95,9 +95,13 @@ test('WAF rule viewer refuses paths outside the rules and odd files', async ({ p
   }
 });
 
-test('the Disable OpenAdmin page loads without changing anything', async ({ page }) => {
+test('the Disable OpenAdmin page is only for the Super Admin, opening it changes nothing', async ({ page }) => {
+  await page.goto('/dashboard');
+  // the menu and search hide it from everyone else
+  const listed = (await (await page.request.get('/search/pages')).json()).some((p: any) => p.link === '/security/disable-admin');
   const res = await page.goto('/security/disable-admin');
-  expect(res?.status()).toBe(200);
+  expect(res?.status()).toBe(listed ? 200 : 403);
+  if (!listed) return;
   await expect(page.getByRole('heading', { name: 'Disable OpenAdmin', level: 1 })).toBeVisible();
 });
 

@@ -26,11 +26,14 @@ test('sidebar', async ({ page }) => {
 
   await page.locator('#sidebar_toggle_button').click();
   await expect(html).not.toHaveClass(/sidebar-open/);
-  await expect(sidebar).not.toBeVisible();
+  // closed it's a 4rem icon rail without the names
+  await expect(sidebar).toHaveCSS('width', '64px');
+  await expect(sidebar.locator('[data-nav-text]').filter({ visible: true })).toHaveCount(0);
 
   await page.locator('#sidebar_toggle_button').click();
   await expect(html).toHaveClass(/sidebar-open/);
-  await expect(sidebar).toBeVisible();
+  await expect(sidebar).toHaveCSS('width', '256px');
+  await expect(sidebar.locator('[data-nav-text]').filter({ visible: true })).not.toHaveCount(0);
 
   console.log('sidebar toggle working');
 });

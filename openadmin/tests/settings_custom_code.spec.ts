@@ -51,8 +51,8 @@ test.describe('code reaches the user panel', () => {
   const header = `<meta name="pw-header" content="${stamp}">`;
   const footer = `<div id="pw-footer-${stamp}">footer ${stamp}</div>`;
   const section = { section_title: `PW Section ${stamp}`, section_position: 'before_domains', items: [{ label: `PW Link ${stamp}`, url: 'https://openpanel.com/', icon: 'bi bi-star' }] };
-  // the startup script runs before the footer is read, so its line shows up next to the saved one
-  const startup = `echo '<div id="pw-startup-${stamp}"></div>' >> /etc/openpanel/openpanel/custom_code/in_footer.html`;
+  // the script runs as the openpanel user and custom_code is read-only in its container, the access log is one it can write that OpenAdmin shows
+  const startup = `echo 'pw-startup-${stamp}' >> /var/log/openpanel/user/access.log`;
   let user: Page;
   let enterprise = false;
 
@@ -102,11 +102,11 @@ test.describe('code reaches the user panel', () => {
     await expect(user.locator('a', { hasText: `PW Link ${stamp}` }).first()).toHaveAttribute('href', 'https://openpanel.com/');
   });
 
-  test('the before startup script runs when OpenPanel starts', async () => {
-    // the footer it writes to is only loaded with Enterprise
-    test.skip(!enterprise, 'needs an Enterprise license to see the footer');
-    await user.goto('/dashboard');
-    await expect(user.locator(`#pw-startup-${stamp}`)).toHaveCount(1);
+  test('the before startup script runs when OpenPanel starts', async ({ page }) => {
+    await expect.poll(async () => {
+      const r = await page.request.get('/services/logs/raw', { params: { log_name: 'OpenPanel Access Log', lines: '1000' } });
+      return r.ok() ? (await r.json()).content : '';
+    }, { timeout: 60_000, intervals: [2_000] }).toContain(`pw-startup-${stamp}`);
   });
 });
 

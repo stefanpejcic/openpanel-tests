@@ -389,11 +389,11 @@ test.describe('users, databases and security', () => {
       autopurge_trash: '31', filemanager_compress_max_time: '6', filemanager_extract_max_time: '7', filemanager_download_max_time: '61',
       mysql_startup_time: '47', mysql_import_max_size_gb: '2',
     };
-    await changeOpenpanelSettings(page, { ...values, validate_ip_address_cookie: true, weakpass: true });
+    await changeOpenpanelSettings(page, { ...values, validate_ip_address_cookie: true, password_breach_check: true });
     await page.reload();
     for (const [k, v] of Object.entries(values)) await expect(page.locator(`[name="${k}"]`), k).toHaveValue(v);
     await expect(page.locator('#validate_ip_address_cookie_switch')).toBeChecked();
-    await expect(page.locator('#weakpass_switch')).toBeChecked();
+    await expect(page.locator('#password_breach_check_switch')).toBeChecked();
   });
 
   test.afterAll(async () => {

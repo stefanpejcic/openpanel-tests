@@ -30,6 +30,12 @@ test('create a set', async ({ page }) => {
 
 
 
+// the URL changes before the rows and Alpine are there, a click before that does nothing
+async function ready(page) {
+  await page.waitForLoadState('load');
+  await expect(page.locator('tbody tr button[role="switch"][aria-checked]').first()).toBeVisible();
+}
+
 // what the server saved, so a toggle that comes back wrong shows whether the post or the page lost it
 async function logSavedMismatch(page, expected: boolean) {
   const res = await page.request.get(`${new URL(page.url()).pathname}?output=json`);
@@ -41,9 +47,11 @@ async function logSavedMismatch(page, expected: boolean) {
 
 // helper
 const assertAllToggles = async (page, expected: 'true' | 'false') => {
+  await ready(page);
   await logSavedMismatch(page, expected === 'true');
   const rows = page.locator('tbody tr');
   const count = await rows.count();
+  expect(count).toBeGreaterThan(0);
 
   for (let i = 0; i < count; i++) {
     const toggle = rows.nth(i).locator('button[type="button"]');
@@ -71,9 +79,11 @@ test('edit features', async ({ page }) => {
   await select.selectOption(firstFeature);
 
   await expect(page).toHaveURL(new RegExp(`features/${firstFeature}`));
+  await ready(page);
 
   const rows = page.locator('tbody tr');
   const count = await rows.count();
+  expect(count).toBeGreaterThan(0);
 
   const selectedIndexes = new Set<number>();
 
@@ -103,10 +113,11 @@ test('edit features', async ({ page }) => {
     selectedRows.push({ row, toggle, name });
   }
 
-  await Promise.all([page.waitForURL(/features\//), page.locator('#tour-save-features-btn').click()]);
+  await page.locator('#tour-save-features-btn').click();
 
   await expect(page.getByText('features updated successfully')).toBeVisible();
 
+  await ready(page);
   for (const item of selectedRows) {
     await expect(item.toggle).toHaveAttribute('aria-checked', 'true');
   }
@@ -139,9 +150,10 @@ test('enable all features', async ({ page }) => {
   await select.selectOption(firstFeature);
 
   await expect(page).toHaveURL(new RegExp(`features/${firstFeature}`));
+  await ready(page);
 
   await page.getByRole('button', { name: 'Enable All' }).click();
-  await Promise.all([page.waitForURL(/features\//), page.locator('#tour-save-features-btn').click()]);  
+  await page.locator('#tour-save-features-btn').click();  
   
   await expect(page.getByText('features updated successfully')).toBeVisible();
   await assertAllToggles(page, 'true');
@@ -169,9 +181,10 @@ test('disable all features', async ({ page }) => {
   await select.selectOption(firstFeature);
 
   await expect(page).toHaveURL(new RegExp(`features/${firstFeature}`));
+  await ready(page);
 
   await page.getByRole('button', { name: 'Disable All' }).click();
-  await Promise.all([page.waitForURL(/features\//), page.locator('#tour-save-features-btn').click()]);  
+  await page.locator('#tour-save-features-btn').click();  
   
   await expect(page.getByText('features updated successfully')).toBeVisible();
   await assertAllToggles(page, 'false');
@@ -199,6 +212,7 @@ test('delete a set', async ({ page }) => {
   await select.selectOption(firstFeature);
 
   await expect(page).toHaveURL(new RegExp(`features/${firstFeature}`));
+  await ready(page);
   
   await page.getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('button', { name: 'Confirm' }).click();

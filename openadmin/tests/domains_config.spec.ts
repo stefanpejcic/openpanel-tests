@@ -32,8 +32,8 @@ test('an empty config is refused and the saved one is kept', async ({ page }) =>
   await page.goto(`/domains/config/${username}`);
   await expect(page.locator('#conf_content')).toHaveValue(original);
 
-  // the same content saved again restarts the webserver with nothing changed
+  // the same content saved again reloads the webserver with nothing changed, one that can't reload is restarted
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText(new RegExp(`Main configuration file for ${username} saved successfully and \\w+ restarted\\.`))).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(new RegExp(`Main configuration file for ${username} saved successfully and \\w+ (reloaded|restarted)\\.`))).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('#conf_content')).toHaveValue(original);
 });

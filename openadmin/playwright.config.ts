@@ -12,7 +12,7 @@ const SLAVE_URL = process.env.SLAVE_URL;
 // server has cores (E2E_CPUS, run-tests.sh); everything else changes the server, accounts or settings and runs
 // one at a time afterwards as the 'tests' project, in file order (a-plans, aa-users first, zzz-api last)
 const PARALLEL_SPECS = [
-  'account', 'dashboard', 'databases', 'demo_mode', 'domains_logs_stats', 'domains_ssl', 'login_2fa',
+  'account', 'dashboard', 'databases', 'domains_logs_stats', 'domains_ssl', 'login_2fa',
   'misc_endpoints', 'security_center', 'security_imunify', 'server_migrate', 'server_resource_usage',
   'server_root_password', 'services_crash_logs', 'services_limits', 'services_podman', 'settings_caddy',
   'settings_license', 'shortcuts', 'support_report', 'system_ips', 'tasks', 'users_import',
