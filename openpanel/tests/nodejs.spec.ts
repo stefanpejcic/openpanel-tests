@@ -133,7 +133,8 @@ test.describe('Node.js autoinstaller', () => {
     await expect(page.getByText('Application stopped successfully.')).toBeVisible({ timeout: 60000 });
     await expect.poll(siteUp, { timeout: 60000 }).toBe(false);
 
-    await page.goto(`/website?domain=${DOMAIN}`);
+    // the page reloads itself after a stop, that can abort this goto
+    await expect(async () => { await page.goto(`/website?domain=${DOMAIN}`); }).toPass({ timeout: 60000 });
     await page.getByRole('button', { name: /\bStart$/ }).click();
     await expect(page.getByText('Application started successfully.')).toBeVisible({ timeout: 60000 });
     await expect.poll(siteUp, { timeout: 90000 }).toBe(true);
