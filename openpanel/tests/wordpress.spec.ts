@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { openSiteTab } from '../site-tabs';
-import { bulkReply, bulkRun, bulkSelect, bulkSelectAllAndClear, ensureDomains, expectInstallSuccess } from '../helpers';
+import { bulkReply, bulkRun, bulkSelect, bulkSelectAllAndClear, ensureDomainPhp, ensureDomains, expectInstallSuccess, panelOlderThan } from '../helpers';
 
 // own domain, the waf, maintenance and remove tests change what it serves
 // WP_DOMAIN runs it on another account's domain, e.g. a fresh one for the quota test (openpanel-tests/opencli/quota.sh)
@@ -34,6 +34,43 @@ test('list wordpress sites', async ({ page }) => {
   await expect(page).toHaveURL(/wordpress/);
   await expect(page.locator('body')).toContainText(/install wordpress|no wordpress sites|wordpress/i, { timeout: 20000 });
   console.log('wordpress list page accessible');
+});
+
+
+// before 2.0.41 an old PHP ended in "exit status 255" after the files and the database were made
+test('install is refused before anything is unpacked when the PHP version is too old', async ({ page, browser }, testInfo) => {
+  test.setTimeout(15 * 60 * 1000);
+  test.skip(await panelOlderThan(page, '2.0.41'), 'the check is new in 2.0.41');
+
+  await page.goto('/php/domains');
+  const row = page.locator('tbody tr').filter({ hasText: domain }).first();
+  const before = (await row.locator('td').nth(2).textContent())?.match(/\d+\.\d+/)?.[0];
+  expect(before, `no PHP version shown for ${domain}`).toBeTruthy();
+
+  await ensureDomainPhp(browser, testInfo, domain, '5.6');
+  try {
+    await page.goto('/wordpress/install');
+    await page.locator('#domain_id').selectOption({ label: domain });
+    await page.locator('#website_name').fill('Too old');
+    await page.locator('#admin_email').fill(`admin@${domain}`);
+    await page.locator('#admin_username').fill(WP_ADMIN.username);
+    await page.locator('#admin_password').fill(WP_ADMIN.password);
+
+    // the first use of a PHP version downloads its image
+    const response = page.waitForResponse(
+      r => r.url().includes('/wordpress/install') && r.request().method() === 'POST',
+      { timeout: 6 * 60_000 },
+    );
+    await page.locator('#installButton').click();
+    const log = await (await response).text();
+    expect(log).toMatch(/WordPress [\d.]+ needs PHP [\d.]+ or newer and this domain runs PHP 5\.6/);
+    expect(log).not.toContain('Extracting files');
+
+    await page.goto('/wordpress');
+    await expect(page.locator('tbody tr').filter({ hasText: domain })).toHaveCount(0);
+  } finally {
+    await ensureDomainPhp(browser, testInfo, domain, before!);
+  }
 });
 
 

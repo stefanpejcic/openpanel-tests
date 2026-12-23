@@ -99,6 +99,18 @@ export const SUITE_DOMAINS = [
   'phpapp.tests.openpanel.org',
 ];
 
+// for tests of something new in a version, the suite also runs on servers with an older one; the version is in the user menu
+export async function panelOlderThan(page: Page, version: string): Promise<boolean> {
+  await page.goto('/dashboard');
+  const text = (await page.locator('#popup-menu').first().textContent()) ?? '';
+  const have = text.match(/OpenPanel\s+(\d+)\.(\d+)\.(\d+)/)?.slice(1).map(Number);
+  // "latest" when the panel can't tell
+  if (!have) return false;
+  const want = version.split('.').map(Number);
+  const i = have.findIndex((n, k) => n !== want[k]);
+  return i >= 0 && have[i] < want[i];
+}
+
 // adds the domain unless the account already has it
 export async function ensureDomain(page: Page, domain: string) {
   await withLock('domains', async () => {
