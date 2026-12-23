@@ -105,7 +105,7 @@ test('a block reason is cut to safe characters', async ({ page }) => {
 test('refresh copies the allow list into CrowdSec', async ({ page }) => {
   test.skip(!st.installed || !st.running, 'CrowdSec is not running');
   await post(page, { action: 'refresh' });
-  await expect(page.getByText('Copied the CSF allow list and the server\'s own IPs into CrowdSec.').first()).toBeVisible();
+  await expect(page.getByText('Copied the CSF allow list, the login whitelist and the server\'s own IPs into CrowdSec.').first()).toBeVisible();
 });
 
 test('an unknown action is refused', async ({ page }) => {
