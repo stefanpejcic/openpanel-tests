@@ -83,7 +83,7 @@ test('searching an existing website surfaces a website result', async ({ page })
   await expect(dropdown).toBeVisible();
 
   const websiteLink = dropdown.locator(
-    `a[href="/domains/${siteName}"]`
+    `a[href="/domains?q=${encodeURIComponent(siteName)}"]`
   );
 
   await expect(websiteLink).toBeVisible();

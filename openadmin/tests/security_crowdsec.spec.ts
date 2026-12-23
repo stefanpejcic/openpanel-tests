@@ -18,7 +18,7 @@ async function status(page: Page): Promise<Status> {
 async function post(page: Page, form: Record<string, string>) {
   await page.goto('/security/crowdsec');
   const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
-  const r = await page.request.post('/security/crowdsec', { form: { csrf_token: csrf, ...form }, headers: { Referer: page.url() } });
+  const r = await page.request.post('/security/crowdsec', { form: { csrf_token: csrf, ...form }, headers: { Referer: page.url() }, maxRedirects: 0 });
   expect(r.status()).toBeLessThan(400);
   await page.goto('/security/crowdsec');
 }

@@ -35,6 +35,9 @@ function crawlers() {
   };
 }
 
+// the select above the table sets every site at once, only its option has the limit in it
+const allSites = (page: Page) => page.locator('select[name="policy"]:not([onchange]) option[value="ratelimit"]');
+
 function policyRow(page: Page, domain: string) {
   return page.locator('tbody tr').filter({ has: page.getByRole('link', { name: domain, exact: true }) });
 }
@@ -123,7 +126,7 @@ test('page loads with module switch, traffic report and per-site policies', asyn
   for (const p of ['allow', 'ratelimit', 'block']) expect(s.policy_counts).toHaveProperty(p);
   expect(s.rate_limit).toBeGreaterThan(0);
   await expect(page.locator('#rate_limit')).toHaveValue(String(s.rate_limit));
-  await expect(page.locator('select[name="policy"] option[value="ratelimit"]')).toHaveText(`Rate-limit AI bots (${s.rate_limit}/min)`);
+  await expect(allSites(page)).toHaveText(`Rate-limit AI bots (${s.rate_limit}/min)`);
   console.log(`bot control: module ${s.module_enabled ? 'on' : 'off'}, ${s.domains.length} domains, ${s.rate_limit} requests/min`);
 });
 
@@ -187,7 +190,7 @@ test('a lower rate limit set by the admin is what caddy enforces, then put back'
       await setLimit(page, lowered);
       expect((await state(page)).rate_limit).toBe(lowered);
       await expect(page.locator('#rate_limit')).toHaveValue(String(lowered));
-      await expect(page.locator('select[name="policy"] option[value="ratelimit"]')).toHaveText(`Rate-limit AI bots (${lowered}/min)`);
+      await expect(allSites(page)).toHaveText(`Rate-limit AI bots (${lowered}/min)`);
 
       await setPolicy(page, domain, 'ratelimit');
       const { gpt, claude } = crawlers();
