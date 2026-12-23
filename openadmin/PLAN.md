@@ -19,7 +19,7 @@ Done, all passing:
 - Services: limits, status, logs, FTP settings and quota, Podman
 - Security: basic auth, 2FA login, WAF, bot control
 - Users: `users_effect` (password, email, plan, language, suspend, rename, delete)
-- Server: SSH, swap, timezone, resource usage, processes, crons (incl. the logging switch), migrate, demo mode
+- Server: SSH, swap, timezone, resource usage, processes, crons (incl. the logging switch), migrate
 - Domains: `domains_effect` (HSTS, Cloudflare only, zone editor, zone delete/create, Caddy editor), templates, rate limit, config, SSL, logs/stats, vhost/Caddy editors, add domain
 
 ## Next, in this order
@@ -42,7 +42,6 @@ Done, all passing:
 
 - Root password: only the Super Administrator can open it, and the test login is a regular admin. Changing the root password would also lock out SSH.
 - Reboot (`reboot.spec.ts`): really reboots the server, so run it only on request.
-- Demo mode: once enabled it can only be turned off from the terminal.
 - Migrate and DNS cluster: need a second server.
 
 ## Test server notes
