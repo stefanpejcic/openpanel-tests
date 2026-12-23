@@ -21,7 +21,18 @@ USER_NAME="${PANEL_USERNAME:-testinguser}"
 # a second account for the serial specs, same password
 SERIAL_NAME="${SERIAL_USERNAME:-${USER_NAME}2}"
 restart=0
+ZONES=/etc/bind/zones
+# moved away at the end of this script, a run killed right then left it there
+[ -d "$ZONES.e2e" ] && [ ! -e "$ZONES" ] && mv "$ZONES.e2e" "$ZONES"
 
+# the api specs need the user API and the mongodb specs the mongodb feature, neither is on by default
+if [ -f "$CONF" ] && grep -q '^api=off' "$CONF"; then
+    new=$(sed 's/^api=off/api=on/' "$CONF") && printf '%s\n' "$new" > "$CONF" && echo "turning on the user API"
+    restart=1
+fi
+if [ -f "$FEATURES" ] && ! grep -qx mongodb "$FEATURES"; then
+    echo mongodb >> "$FEATURES" && echo "adding mongodb to the default feature set"
+fi
 if [ -s "$FEATURES" ] && [ -f "$CONF" ]; then
     current=$(grep -oP '^enabled_modules="?\K[^"]*' "$CONF" | head -1)
     merged="$current"
@@ -115,21 +126,6 @@ reset_account "$USER_NAME" "${PANEL_EMAIL:-$USER_NAME@example.com}"
 # the serial specs (tests/serial/) change things account-wide, on their own account they run next to the parallel ones
 if [ -n "${PANEL_PASSWORD:-}" ]; then
     reset_account "$SERIAL_NAME" "$SERIAL_NAME@example.com"
-fi
-
-# a new server has no zones dir until its first domain, after the file agent started. This box always has one, so the
-# suite missed that the agent then never sees a zone: start the agent without the dir and put it back after
-ZONES=/etc/bind/zones
-AGENT_SOCK=/run/openpanel/fs/.system.sock
-[ -d "$ZONES.e2e" ] && [ ! -e "$ZONES" ] && mv "$ZONES.e2e" "$ZONES"
-if [ -S "$AGENT_SOCK" ] && [ -d "$ZONES" ] && [ ! -e "$ZONES.e2e" ]; then
-    echo "starting the system file agent without $ZONES"
-    trap '[ -d "$ZONES.e2e" ] && [ ! -e "$ZONES" ] && mv "$ZONES.e2e" "$ZONES"' EXIT
-    systemctl stop openpanel-fsagent-system.service
-    mv "$ZONES" "$ZONES.e2e"
-    opencli fs-agent --ping "$AGENT_SOCK" </dev/null >/dev/null || echo "the system file agent doesn't answer"
-    mv "$ZONES.e2e" "$ZONES"
-    trap - EXIT
 fi
 
 # the mail server sets the suspended lists up right when it starts with them there, the first suspend on a running one
@@ -340,5 +336,19 @@ for _ in $(seq 1 60); do
     sleep 2
 done
 [ "$ok" -ge 3 ] || echo "the panel database doesn't answer, logins will fail"
+
+# a new server has no zones dir until its first domain, after the file agent started. This box always has one, so the
+# suite missed that the agent then never sees a zone: start the agent without the dir and put it back after.
+# At the end, an idle agent quits after 10 minutes and the next one would find the dir
+AGENT_SOCK=/run/openpanel/fs/.system.sock
+if [ -S "$AGENT_SOCK" ] && [ -d "$ZONES" ] && [ ! -e "$ZONES.e2e" ]; then
+    echo "starting the system file agent without $ZONES"
+    trap '[ -d "$ZONES.e2e" ] && [ ! -e "$ZONES" ] && mv "$ZONES.e2e" "$ZONES"' EXIT
+    systemctl stop openpanel-fsagent-system.service
+    mv "$ZONES" "$ZONES.e2e"
+    opencli fs-agent --ping "$AGENT_SOCK" </dev/null >/dev/null || echo "the system file agent doesn't answer"
+    mv "$ZONES.e2e" "$ZONES"
+    trap - EXIT
+fi
 
 echo "baseline ready"
