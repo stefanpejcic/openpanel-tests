@@ -243,15 +243,51 @@ const recordValue = `verify-${process.env.TEST_RUN_ID || randomBytes(6).toString
 const ZONE_EDITOR_TXT = `added via zone editor ${recordValue}`;
 
 // ask the panel's own nameserver directly instead of going through a third-party dig website
-async function txtRecords(name: string): Promise<string> {
+async function panelResolver() {
   const { address } = await dns.promises.lookup('ns1.openpanel.org', { family: 4 });
   const resolver = new dns.promises.Resolver();
   resolver.setServers([address]);
+  return resolver;
+}
+
+async function txtRecords(name: string): Promise<string> {
   try {
-    return (await resolver.resolveTxt(name)).map(r => r.join('')).join('\n');
+    return (await (await panelResolver()).resolveTxt(name)).map(r => r.join('')).join('\n');
   } catch {
     return '';
   }
+}
+
+// only a missing name or record counts as empty, a nameserver that doesn't answer must not pass a "no such record" check
+async function aRecords(name: string): Promise<string[]> {
+  try {
+    return await (await panelResolver()).resolve4(name);
+  } catch (e: any) {
+    if (e.code === 'ENOTFOUND' || e.code === 'ENODATA') return [];
+    return [`lookup failed: ${e.code}`];
+  }
+}
+
+// resets the zone that is open in the dns editor
+async function resetZone(page: Page) {
+  // adding a record reloads the page, a click before its scripts start doesn't open the menu
+  await page.waitForLoadState('load');
+  const resetLink = page.locator('#dropdownHover').locator('a:has-text("Reset")');
+  await expect(async () => {
+    if (!(await resetLink.isVisible())) await page.locator('#dropdownHoverButton').click();
+    await expect(resetLink).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
+  await resetLink.click();
+  const resetBtn = page.getByRole('button', { name: 'Reset Zone', exact: true });
+  await expect(resetBtn).toBeVisible();
+  await resetBtn.click();
+  await expect(page.getByText('DNS zone restarted successfully.')).toBeVisible();
+}
+
+async function deleteDomain(page: Page, name: string) {
+  await page.goto(`/domains/delete?domain=${name}`);
+  await page.getByRole('button', { name: /delete domain/i }).click();
+  await expect(page.locator('body')).toContainText(/deleted successfully/i);
 }
 
 test('add dns record', async ({ page }) => {
@@ -399,26 +435,57 @@ test('reset dns zone', async ({ page }) => {
   await expect(newRow.locator('td').nth(4)).toContainText(tmprecordValue);
 
   // 3. restart
-  // adding the record reloads the page, a click before its scripts start doesn't open the menu
-  await page.waitForLoadState('load');
-  const resetLink = page.locator('#dropdownHover').locator('a:has-text("Reset")');
-  await expect(async () => {
-    if (!(await resetLink.isVisible())) await page.locator('#dropdownHoverButton').click();
-    await expect(resetLink).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 30_000 });
-  await resetLink.click();
-  const resetBtn = page.getByRole('button', { name: 'Reset Zone', exact: true });
-  await expect(resetBtn).toBeVisible();
-  await resetBtn.click();
-    
+  await resetZone(page);
+
   // 4. validate
-  const successMsg = page.getByText('DNS zone restarted successfully.');
-  await expect(successMsg).toBeVisible();
   await expect(newRow).not.toBeVisible();
   await expect.poll(() => txtRecords(domain), { timeout: 30_000 }).not.toContain(tmprecordValue);
   await expect.poll(() => txtRecords(domain), { timeout: 30_000 }).not.toContain(ZONE_EDITOR_TXT);
 
   console.log('dns zone restart is working');
+});
+
+// opencli before 2.0.40 wrote these without the dot at the end, DNS then had shop.example.com.example.com
+test('subdomain records in the zone of the parent domain', async ({ page }) => {
+  test.setTimeout(10 * 60_000);
+  const parent = 'dns-parent-test.com';
+  const sub = `shop.${parent}`;
+  // the default zone has a CNAME for mail, an A record next to it would make the DNS server refuse the whole zone
+  const taken = `mail.${parent}`;
+
+  const checkZone = async () => {
+    await expect.poll(() => aRecords(parent), { timeout: 30_000 }).toHaveLength(1);
+    const ip = (await aRecords(parent))[0];
+    expect(ip).toMatch(/^\d+(\.\d+){3}$/);
+    await expect.poll(() => aRecords(sub), { timeout: 30_000 }).toEqual([ip]);
+    // exactly one SPF, without quotes inside its value
+    expect(await txtRecords(sub)).toBe(`v=spf1 ip4:${ip} +a +mx ~all`);
+    expect(await aRecords(`${sub}.${parent}`)).toEqual([]);
+    expect(await txtRecords(`${sub}.${parent}`)).toBe('');
+    expect(await aRecords(taken)).toEqual([ip]);
+  };
+
+  await withLock('domains', async () => {
+    // left behind by a run that failed
+    for (const name of [taken, sub, parent]) if (await hasDomain(page, name)) await deleteDomain(page, name);
+    for (const name of [parent, sub, taken]) await addDomain(page, name);
+  });
+  await checkZone();
+  console.log('subdomain records resolve after adding');
+
+  await page.goto(`/domains/edit-dns-zone/${parent}`);
+  await resetZone(page);
+  await checkZone();
+  console.log('subdomain records resolve after a zone reset');
+
+  await withLock('domains', async () => {
+    await deleteDomain(page, sub);
+    await expect.poll(() => aRecords(sub), { timeout: 30_000 }).toEqual([]);
+    await expect.poll(() => aRecords(parent)).toHaveLength(1);
+    await deleteDomain(page, taken);
+    await deleteDomain(page, parent);
+  });
+  console.log('subdomain records are gone with the subdomain');
 });
 
 // DDNS
