@@ -38,7 +38,11 @@ test('an alert is snoozed, unsnoozed and deleted from its row', async ({ page })
   await expect(row.getByRole('button', { name: /unsnooze$/ })).toHaveCount(0);
 
   await row.locator(`summary[aria-label="More actions for ${TITLE}"]`).click();
+  // the first click only asks, the second one deletes, and leaving the page before the answer would cancel it
   await row.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  const deleted = page.waitForResponse(r => r.url().includes('/notifications/delete/') && r.request().method() === 'POST', { timeout: 15_000 });
+  await row.getByRole('menuitem', { name: 'Click again to delete' }).click();
+  expect((await deleted).status()).toBeLessThan(400);
   await page.goto(list);
   await expect(row).toHaveCount(0);
 });
@@ -49,7 +53,7 @@ test('a bad snooze duration or line number is refused', async ({ page }) => {
   const headers = { Referer: page.url() };
   test.skip(await page.locator('form[action^="/notifications/snooze/"]').count() === 0, 'no notifications to snooze');
 
-  const r = await page.request.post('/notifications/snooze/1', { form: { csrf_token: csrf, duration: '99y' }, headers });
+  const r = await page.request.post('/notifications/snooze/1', { form: { csrf_token: csrf, duration: '99y' }, headers, maxRedirects: 0 });
   expect(r.status()).toBeLessThan(400);
   await page.goto('/notifications');
   await expect(page.getByText('Invalid snooze duration.').first()).toBeVisible();

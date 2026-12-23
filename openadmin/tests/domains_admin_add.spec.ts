@@ -13,7 +13,7 @@ const DOMAIN = `pwadm${stamp}.example.com`;
 async function add(page: Page, form: Record<string, string>) {
   await page.goto('/domains');
   const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
-  const r = await page.request.post('/domains/add', { form: { csrf_token: csrf, ...form }, headers: { Referer: page.url() }, timeout: 180_000 });
+  const r = await page.request.post('/domains/add', { form: { csrf_token: csrf, ...form }, headers: { Referer: page.url() }, timeout: 180_000, maxRedirects: 0 });
   expect(r.status()).toBeLessThan(400);
   await page.goto('/domains');
 }
@@ -43,7 +43,7 @@ test('a name that is not a domain is refused', async ({ page }) => {
   test.setTimeout(240_000);
   for (const bad of ['not a domain', '-pw.example.com', 'pw;id.example.com']) {
     await add(page, { domain: bad, username: PANEL_USER });
-    await expect(page.getByText(/Failed to add domain/).first(), bad).toBeVisible();
+    await expect(page.getByText(/Failed to add domain|Invalid domain or username\./).first(), bad).toBeVisible();
   }
 });
 

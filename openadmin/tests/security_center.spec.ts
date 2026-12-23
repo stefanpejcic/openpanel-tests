@@ -63,25 +63,24 @@ test('mail service checks stay together in Email and SMTP restrictions is always
   if (mail) await expect(panel(page, 'email').locator('#sc-c-mail_filter, #sc-c-mail_fail2ban, #sc-c-mail_auth')).toHaveCount(3);
 });
 
-test('picking an area shows only its checks and the arrow keys move through the list', async ({ page }) => {
+test('every area is shown, picking one scrolls to it and the arrow keys move through the list', async ({ page }) => {
   test.setTimeout(240_000);
   await loaded(page);
   await expect(selected(page)).toHaveCount(1);
-  await expect(page.locator('section[id^="sc-p-"]:visible')).toHaveCount(1);
-
   const ids = await areas(page).evaluateAll(l => l.map(b => (b as HTMLElement).dataset.g!));
+  await expect(page.locator('section[id^="sc-p-"]:visible')).toHaveCount(ids.length);
+
   for (const id of ids) {
     await area(page, id).click();
     await expect(selected(page)).toHaveAttribute('data-g', id);
-    await expect(panel(page, id)).toBeVisible();
-    await expect(page.locator('section[id^="sc-p-"]:visible')).toHaveCount(1);
+    await expect(panel(page, id)).toBeInViewport();
     await expect(page).toHaveURL(new RegExp(`#${id}$`));
   }
 
   await area(page, ids[0]).click();
   await page.keyboard.press('ArrowDown');
   await expect(selected(page)).toHaveAttribute('data-g', ids[1]);
-  await expect(panel(page, ids[1])).toBeVisible();
+  await expect(panel(page, ids[1])).toBeInViewport();
   await page.keyboard.press('ArrowUp');
   await expect(selected(page)).toHaveAttribute('data-g', ids[0]);
 });
