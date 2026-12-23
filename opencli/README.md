@@ -29,3 +29,13 @@ To also check a WordPress site on another account (files uploaded through wp-adm
 PANEL_USERNAME=someuser PANEL_PASSWORD=... npx playwright test -c openpanel/playwright.config.ts --project=login
 PANEL_USERNAME=someuser PANEL_PASSWORD=... WP_DOMAIN=some.domain npx playwright test -c openpanel/playwright.config.ts --project=installers --no-deps openpanel/tests/wordpress.spec.ts -g "install wordpress|wp-admin"
 ```
+
+---
+
+## Account isolation
+Run on openpanel test server, not on playwright server. Checks that one account can't break or take over another one: a domain and its www name as two domains, names under another account's subdomain, Caddy's admin API, sockets folders and phpMyAdmin login links:
+```
+bash opencli/account_isolation.sh                       # testinguser and testinguser2
+USER_A=someuser USER_B=otheruser bash opencli/account_isolation.sh
+```
+It adds a few `isolation-test-*.com` domains, breaks Caddy's configuration for a moment without reloading it, and removes everything at the end. The user panel CI runs it after the suite.

@@ -109,6 +109,30 @@ test('phpmyadmin auto-login', async ({ page }) => {
   console.log('phpmyadmin auto-login is working');
 });
 
+test('phpmyadmin login link works only once', async ({ page, browser }) => {
+  const login = page.waitForRequest(r => /\/pma\.php\?.*token=/.test(r.url()));
+  await page.goto('/phpmyadmin');
+  const link = (await login).url();
+  await expect(page).toHaveURL(/index\.php/);
+  await expect(page.locator('body')).not.toContainText(/link has expired/i);
+
+  // someone else with the same link, so without this browser's session
+  const other = await browser.newContext({ ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
+  try {
+    const stranger = await other.newPage();
+    const used = await stranger.goto(link);
+    expect(used!.status()).toBe(403);
+    await expect(stranger.locator('body')).toContainText(/link has expired/i);
+
+    // no session and no token was a redirect loop between pma.php and index.php
+    const none = await stranger.goto(new URL('/index.php', link).href);
+    expect(none!.status()).toBe(403);
+    await expect(stranger.locator('body')).toContainText(/link has expired/i);
+  } finally {
+    await other.close();
+  }
+});
+
 
 test('list users', async ({ page }) => {
   await page.goto(`/mysql/users`);

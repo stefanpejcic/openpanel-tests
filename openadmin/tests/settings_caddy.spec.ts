@@ -13,7 +13,9 @@ test('caddy settings page loads without error', async ({ page }) => {
 
 test('caddy metrics endpoint returns raw text proxy', async ({ page }) => {
   const response = await page.goto('/settings/caddy/metrics');
-  expect(response?.status()).toBeLessThan(500);
+  expect(response?.status()).toBe(200);
+  // read from Caddy's admin socket, an error page would be a 200 too
+  expect(await response!.text()).toContain('caddy_admin_http_requests_total');
 
   console.log(`caddy metrics endpoint responded with status ${response?.status()}`);
 });

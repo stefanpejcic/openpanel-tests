@@ -68,6 +68,22 @@ test('add domains', async ({ page }) => {
   });
 });
 
+// every domain is served with its www name, both as two domains made Caddy refuse its configuration for every account
+test('www name of an added domain is refused', async ({ page }) => {
+  test.setTimeout(15 * 60_000);
+  await withLock('domains', async () => {
+    // without the domain its www name is a normal one and gets added
+    if (!(await hasDomain(page, DOMAIN))) await addDomain(page, DOMAIN);
+    await page.goto('/domains/new');
+    await page.getByRole('textbox', { name: 'Domain*' }).fill(`www.${DOMAIN}`);
+    await page.getByRole('button', { name: 'Add Domain' }).click();
+    await expect(page.locator('body')).toContainText(`${DOMAIN} includes its www name`, { timeout: 60_000 });
+    await expect(page.getByText(`Domain name www.${DOMAIN} added successfully`)).toHaveCount(0);
+    expect(await hasDomain(page, `www.${DOMAIN}`)).toBe(false);
+    expect(await hasDomain(page, DOMAIN)).toBe(true);
+  });
+});
+
 test('verify files created for a new domain', async ({ page }) => {
   // domains page shows new domain
   await page.goto(`/domains`);
