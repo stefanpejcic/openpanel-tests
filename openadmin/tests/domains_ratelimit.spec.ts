@@ -81,6 +81,8 @@ test('custom limits on a domain are saved and then put back', async ({ page }) =
 
 // a low per-IP limit is what caddy enforces: past it the same visitor gets 429 within the minute, then it's put back
 test('a custom per-IP limit is enforced with 429', async ({ page }) => {
+  // IPs in csf.allow and csf.ignore skip the limits on purpose
+  test.skip(process.env.RUNNER_TRUSTED === '1', 'the IP running the tests is trusted on the server, limits are not for it');
   test.setTimeout(180_000);
   await page.goto('/domains/ratelimit');
   const table = page.locator('#ratelimit_table');

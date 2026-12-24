@@ -128,7 +128,8 @@ test.describe('branding, nameservers and display', () => {
 
   test('country flag next to the last login IP', async () => {
     await user.goto('/dashboard');
-    expect(await user.content()).toContain(`showFlag: '${want.ip_county_flag ? 'yes' : 'no'}' === 'yes'`);
+    await expect(user.locator('#last-ip')).toBeVisible();
+    await expect(user.locator('#last-login-info img[src^="/static/flags/"]')).toHaveCount(want.ip_county_flag ? 1 : 0);
   });
 
   test('avatar type', async () => {

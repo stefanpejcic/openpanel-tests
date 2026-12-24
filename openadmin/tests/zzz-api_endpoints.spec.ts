@@ -1272,11 +1272,15 @@ test.describe('podman', () => {
       expect(noRef.status(), `${path} without ref`).toBe(400);
     }
     const images: any = await getOk('/api/services/podman/images');
-    const img = images.find((i: any) => i.Repository && i.Repository !== '<none>' && i.Tag && i.Tag !== '<none>');
-    test.skip(!img, 'no tagged podman image on this environment');
-    const ref = encodeURIComponent(`${img.Repository}:${img.Tag}`);
-    const upd: any = await getOk(`/api/services/podman/images/check-update?ref=${ref}`);
-    expect(typeof upd.available).toBe('boolean');
+    const refs = images.filter((i: any) => i.Repository && i.Repository !== '<none>' && i.Tag && i.Tag !== '<none>').map((i: any) => encodeURIComponent(`${i.Repository}:${i.Tag}`));
+    test.skip(refs.length === 0, 'no tagged podman image on this environment');
+    // an image built on the server isn't in any registry, take the first one the registry knows
+    let ref = refs[0], upd: any;
+    for (ref of refs.slice(0, 8)) {
+      upd = await getOk(`/api/services/podman/images/check-update?ref=${ref}`);
+      if (typeof upd.available === 'boolean') break;
+    }
+    expect(typeof upd.available, JSON.stringify(upd)).toBe('boolean');
     const vul: any = await getOk(`/api/services/podman/images/vulnerabilities?ref=${ref}`);
     expect(typeof vul.checked).toBe('boolean');
   });

@@ -491,12 +491,12 @@ test('track delivery lists emails and filters them', async ({ page }) => {
   test.skip(res?.status() !== 200 || !page.url().includes('/emails/track'), 'email_track is not enabled');
   const body = await (await loaded).json();
   expect(body.days).toBeGreaterThan(0);
-  const rows = page.locator('#email-track-table tr.cursor-pointer');
+  const rows = page.locator('#track_table tr.track-row');
   await expect(rows).toHaveCount(body.emails.length);
 
   if (body.emails.length > 0) {
     await rows.first().click();
-    await expect(page.locator('#email-track-table ol li').first()).toBeVisible();
+    await expect(page.locator('#track_table ol li:visible').first()).toBeVisible();
   }
   await page.locator('#track-filter').fill("no-such'address");
   await expect(page.getByText('No emails match these filters.')).toBeVisible();

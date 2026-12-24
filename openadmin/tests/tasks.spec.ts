@@ -83,19 +83,25 @@ test('command column sorts both ways and the sort stays in the url', async ({ pa
   const header = page.locator('#tasks_table thead th[data-sort="command"]');
   await header.click();
   await expect(page).toHaveURL(/sort=command&direction=asc/);
+  // running commands come and go between two reads, so only the order is compared and not the list
+  const byName = (a: string, b: string) => a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0;
   const asc = await columnValues(page, 'Command');
-  expect(asc).toEqual([...asc].sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0));
+  expect(asc).toEqual([...asc].sort(byName));
 
+  const expectDesc = async () => {
+    const desc = await columnValues(page, 'Command');
+    expect(desc.length).toBeGreaterThan(1);
+    expect(desc).toEqual([...desc].sort((a, b) => byName(b, a)));
+  };
   await header.click();
   await expect(page).toHaveURL(/sort=command&direction=desc/);
-  const desc = await columnValues(page, 'Command');
-  expect(desc).toEqual([...asc].reverse());
+  await expectDesc();
 
   // a reload and the 5s refresh keep the order
   await page.reload();
   await expect(page.locator('#tasks_table thead th[data-sort="command"]')).toBeAttached();
   await page.waitForTimeout(6_000);
-  expect(await columnValues(page, 'Command')).toEqual(desc);
+  await expectDesc();
 });
 
 test('time column puts running tasks first, then the next scheduled run', async ({ page }) => {
