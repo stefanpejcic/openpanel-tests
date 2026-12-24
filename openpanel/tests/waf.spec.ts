@@ -114,6 +114,12 @@ test('waf on/off and disabled rules for domain', async ({ page }) => {
   const blockedUrl = `https://${domain}/?q=<script>alert(1)</script>`;
   const cleanUrl = `https://${domain}/`;
 
+  // a run that stopped halfway leaves its exceptions, the XSS request would never be blocked
+  for (const field of ['#removed_rules', '#removed_tags'] as const) {
+    await openDomainPage(page, domain);
+    await saveExceptions(page, domain, field, '');
+  }
+
   // ── 1. WAF ON → blocked request should be blocked, clean should pass ───────
   await setWaf(page, domain, true);
 

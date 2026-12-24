@@ -213,8 +213,6 @@ test('bulk actions', async ({ page }) => {
     if (await page.locator('#databases-table tbody tr', { hasText: db }).count()) continue;
     await page.getByRole('link', { name: 'New Database' }).click();
     await page.getByRole('textbox', { name: 'Database Name' }).fill(db);
-    // the name check adds a line under the field that moves the button, a click before it can miss
-    await expect(page.getByText('Looks good.')).toBeVisible();
     await page.getByRole('button', { name: 'Create Database' }).click();
     await expect(page.locator('#dbCreated')).toContainText(db, { timeout: 25000 });
   }

@@ -85,8 +85,8 @@ open(features, 'w').write('\n'.join(dict.fromkeys(names)) + '\n')
 filled = {'brand_name', 'logo', 'logo_dark', 'favicon', 'logout_url', 'template', 'ai_name', 'ai_instructions', 'mail_server', 'mail_username',
           'mail_password', 'mail_default_sender'}
 own = {'enabled_modules', 'autoupdate', 'autopatch', 'dev_mode'}
-# the whole suite logs in from one ip
-suite = {'api': 'on', 'login_ratelimit': '100', 'enabled_modules': '"%s"' % ','.join(dict.fromkeys(names))}
+# the whole suite logs in from one ip, and the forgot password spec needs the page that's off when shipped
+suite = {'api': 'on', 'login_ratelimit': '100', 'password_reset': 'yes', 'enabled_modules': '"%s"' % ','.join(dict.fromkeys(names))}
 old = open(conf).read()
 def value(l):
     m = line.match(l)
