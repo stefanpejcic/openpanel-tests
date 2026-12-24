@@ -72,8 +72,14 @@ test.describe('a new account gets the new defaults', () => {
         (o, cur) => o.map(x => (x as HTMLOptionElement).value).find(v => v && v !== cur) ?? cur, orig('DEFAULT_PHP_VERSION'));
       want = { WEB_SERVER: ws, MYSQL_TYPE: sql, DEFAULT_PHP_VERSION: php, CRON_RAM: '0.75', CRON_PIDS: '1234', CRON_CPU: '0.30' };
 
-      await page.locator(`input[name="webserver_choice"][value="${ws}"]`).check({ force: true });
-      await page.locator(`input[name="MYSQL_TYPE"][value="${sql}"]`).check({ force: true });
+      // picking the webserver moves the sections below it, a forced click in that moment lands next to the button
+      const pick = (name: string, value: string) => expect(async () => {
+        const radio = page.locator(`input[name="${name}"][value="${value}"]`);
+        await radio.check({ force: true, timeout: 5_000 });
+        await expect(radio).toBeChecked({ timeout: 1_000 });
+      }).toPass({ timeout: 30_000 });
+      await pick('webserver_choice', ws);
+      await pick('MYSQL_TYPE', sql);
       await page.locator('input[name="VARNISH"]').setChecked(orig('VARNISH') !== '1', { force: true });
       await page.locator('select[name="DEFAULT_PHP_VERSION"]').selectOption(php);
       for (const k of ['CRON_RAM', 'CRON_PIDS', 'CRON_CPU']) await page.locator(`[name="${k}"]`).fill(want[k]);
