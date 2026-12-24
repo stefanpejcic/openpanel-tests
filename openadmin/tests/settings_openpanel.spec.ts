@@ -478,9 +478,8 @@ test.describe('AI assistant', () => {
     const user = await openUserPanel(browser, testInfo);
     await user.goto('/dashboard');
     test.skip(await user.locator('#ai-assistant-btn').count() === 0, 'AI assistant module is off for this user');
-    // a new account gets the setup wizard over the dashboard
-    const skip = user.getByRole('button', { name: 'Skip', exact: true });
-    if (await skip.isVisible()) await skip.click();
+    // a new account gets the setup wizard over the dashboard, a moment after it loads
+    await user.addLocatorHandler(user.getByRole('heading', { name: "Let's set up your account" }), () => user.keyboard.press('Escape'));
     await user.locator('#ai-assistant-btn').click();
     await expect(user.locator('#ai-assistant-title')).toHaveText(name);
     await user.context().close();
