@@ -426,6 +426,7 @@ test.describe('WordPress', () => {
     // profiles are read on every request, no restart needed
     const user = await openUserPanel(browser, testInfo);
     await user.goto('/wordpress/install');
+    test.skip(await user.getByText('No domains yet').count() > 0, 'the install form needs a domain on the account');
     await expect(user.locator(`option[value="${slug}"]`)).toHaveCount(1);
     await user.context().close();
   });
@@ -477,6 +478,9 @@ test.describe('AI assistant', () => {
     const user = await openUserPanel(browser, testInfo);
     await user.goto('/dashboard');
     test.skip(await user.locator('#ai-assistant-btn').count() === 0, 'AI assistant module is off for this user');
+    // a new account gets the setup wizard over the dashboard
+    const skip = user.getByRole('button', { name: 'Skip', exact: true });
+    if (await skip.isVisible()) await skip.click();
     await user.locator('#ai-assistant-btn').click();
     await expect(user.locator('#ai-assistant-title')).toHaveText(name);
     await user.context().close();

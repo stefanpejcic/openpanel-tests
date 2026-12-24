@@ -41,9 +41,8 @@ test.afterAll(async ({ browser }, testInfo) => {
     const del = page.locator('form:has(input[name="action"][value="delete"]) button[type="submit"]');
     if (await del.count()) {
       await del.first().click();
-      const ok = page.getByRole('alertdialog').getByRole('button', { name: /delete/i });
-      // the dialog opens after the click, an isVisible() here missed it and left the set behind on every run
-      await ok.click();
+      // the button itself turns into Confirm, there's no dialog
+      await page.getByRole('button', { name: 'Confirm' }).click();
       await expect(page.getByText('deleted successfully')).toBeVisible();
     }
   });

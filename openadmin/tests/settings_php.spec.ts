@@ -80,7 +80,8 @@ test('a new account gets the default php.ini', async ({ page, browser }, testInf
   await saveField(page, key, `${originalIni[key].trimEnd()}\n${marker}\n`, `${key} INI file saved successfully!`);
   expect(await read(page, key)).toContain(marker);
 
-  await createUser(page, NEW_USER);
+  // the basic feature set of the standard plan has no php.ini editor
+  await createUser(page, NEW_USER, undefined, 'Developer plus');
   const user = await loginAsUser(browser, testInfo, NEW_USER);
   await user.goto(`/php/${def}/editor`);
   expect(await user.content()).toContain(marker);
