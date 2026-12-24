@@ -53,20 +53,20 @@ test('both fields show the default and link to the guide', async ({ page }) => {
     const field = page.locator(`#${name}`);
     await expect(field).toBeVisible();
     await expect(field).toHaveAttribute('placeholder', placeholder);
-    await expect(field.locator('xpath=ancestor::div[contains(@class,"sm:col-span-3")][1]').getByRole('link', { name: 'How to self-host it' }))
+    await expect(field.locator('xpath=ancestor::li[1]').getByRole('link', { name: 'How to' }))
       .toHaveAttribute('href', /selfhosted-ip-and-country-api/);
   }
 });
 
 test('an address without http is refused and the old value stays', async ({ page }) => {
-  await changeOpenpanelSettings(page, { public_ip_url: OUR_IP, country_url: OUR_COUNTRY });
+  await changeOpenpanelSettings(page, { public_ip_url: 'https://ip.example.com/', country_url: 'https://geo.example.com/' });
   await page.goto('/settings/open-panel');
   await setOpenpanelFields(page, { public_ip_url: 'ip.example.com', country_url: 'ftp://example.com' });
   await page.locator('#tour-save-openpanel-btn').click();
   await expect(page.getByText(/must be a full address.*public_ip_url/)).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/must be a full address.*country_url/)).toBeVisible();
-  expect(await value(page, 'public_ip_url')).toBe(OUR_IP);
-  expect(await value(page, 'country_url')).toBe(OUR_COUNTRY);
+  expect(await value(page, 'public_ip_url')).toBe('https://ip.example.com/');
+  expect(await value(page, 'country_url')).toBe('https://geo.example.com/');
 });
 
 test('own services are saved, and the country is still found when they do not answer', async ({ page }) => {

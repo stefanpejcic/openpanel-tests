@@ -33,7 +33,7 @@ test('create a set', async ({ page }) => {
 // the URL changes before the rows and Alpine are there, a click before that does nothing
 async function ready(page) {
   await page.waitForLoadState('load');
-  await expect(page.locator('tbody tr button[role="switch"][aria-checked]').first()).toBeVisible();
+  await expect(page.locator('[data-row] button[role="switch"][aria-checked]').first()).toBeVisible();
 }
 
 // what the server saved, so a toggle that comes back wrong shows whether the post or the page lost it
@@ -49,7 +49,7 @@ async function logSavedMismatch(page, expected: boolean) {
 const assertAllToggles = async (page, expected: 'true' | 'false') => {
   await ready(page);
   await logSavedMismatch(page, expected === 'true');
-  const rows = page.locator('tbody tr');
+  const rows = page.locator('[data-row]');
   const count = await rows.count();
   expect(count).toBeGreaterThan(0);
 
@@ -81,7 +81,7 @@ test('edit features', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`features/${firstFeature}`));
   await ready(page);
 
-  const rows = page.locator('tbody tr');
+  const rows = page.locator('[data-row]');
   const count = await rows.count();
   expect(count).toBeGreaterThan(0);
 
@@ -97,9 +97,7 @@ test('edit features', async ({ page }) => {
     const row = rows.nth(index);
 
     const name = await row
-      .locator('td')
-      .nth(1)
-      .locator('span.font-medium')
+      .locator('h3')
       .innerText();
 
     const toggle = row.locator('button[type="button"]');

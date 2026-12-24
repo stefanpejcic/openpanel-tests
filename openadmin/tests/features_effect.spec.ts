@@ -12,11 +12,11 @@ const PLAN = `pwfsplan${stamp}`;
 const USER = `pwfsu${stamp}`;
 let user: Page;
 
-const row = (page: Page, feature: string) => page.locator('tbody tr').filter({ has: page.locator(`input[name="${feature}"]`) });
+const row = (page: Page, feature: string) => page.locator('[data-row]').filter({ has: page.locator(`input[name="${feature}"]`) });
 
 async function setFeatures(page: Page, on: (name: string) => boolean) {
   await page.goto(`/features/${SET}`);
-  const names = await page.locator('tbody tr input[type="checkbox"][hidden]').evaluateAll(i => i.map(x => (x as HTMLInputElement).name));
+  const names = await page.locator('[data-row] input[type="checkbox"][hidden]').evaluateAll(i => i.map(x => (x as HTMLInputElement).name));
   for (const n of names) {
     const toggle = row(page, n).locator('button[type="button"]').first();
     if ((await toggle.getAttribute('aria-checked') === 'true') !== on(n)) await toggle.click();
@@ -54,7 +54,7 @@ test('a user on a set without FTP can not open it', async ({ page, browser }, te
   await page.getByRole('textbox').fill(SET);
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByText('feature set created successfully')).toBeVisible();
-  await setFeatures(page, n => n !== 'ftp');
+  await setFeatures(page, n => n !== 'ftp' && n !== 'dns');
   await expect(row(page, 'ftp').locator('button[type="button"]').first()).toHaveAttribute('aria-checked', 'false');
 
   await page.goto('/plans/new');
@@ -74,7 +74,20 @@ test('a user on a set without FTP can not open it', async ({ page, browser }, te
   expect(await status('/mysql')).toBe(200);
 });
 
+const DNS_OFF = "DNS is turned off for this account, so DNS records aren't checked.";
+
+test('without DNS the deliverability page says why and looks nothing up', async () => {
+  await user.goto('/emails/deliverability');
+  test.skip(!/deliverability/.test(user.url()), 'emails are off on this server');
+  await expect(user.getByText(DNS_OFF)).toBeVisible();
+  const res = await user.request.get('/emails/deliverability?output=json');
+  expect(res.status()).toBe(403);
+  expect((await res.json()).error).toBe(DNS_OFF);
+});
+
 test('switching FTP on in the set opens it for the user right away', async ({ page }) => {
   await setFeatures(page, () => true);
   await expect.poll(() => status('/ftp')).toBe(200);
+  await user.goto('/emails/deliverability');
+  await expect(user.getByText(DNS_OFF)).toHaveCount(0);
 });

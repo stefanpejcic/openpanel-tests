@@ -71,6 +71,9 @@ for u in json.loads(raw[raw.index('{'):])['data']:
     done
     sed -i 's/^basic_auth=.*/basic_auth=no/; s/^basic_auth_username=.*/basic_auth_username=/; s/^basic_auth_password=.*/basic_auth_password=/' "$OP/openadmin/config/admin.ini"
 
+    # the usage stats notice is on the dashboard until somebody answers it, the privacy spec does
+    rm -f "$OP/openadmin/config/usage_notice_seen"
+
     # the user suite covers every feature, so the default set has them all; basic stays as shipped
     python3 - "$tmpl/openpanel/conf/openpanel.config" "$CONF" "$FEATURES" <<'PY'
 import json, os, re, sys
