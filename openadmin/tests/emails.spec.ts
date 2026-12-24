@@ -3,11 +3,14 @@ import { test, expect } from '@playwright/test';
 // without the mailserver these pages only show its installer, the "page loads" tests check that
 let mailInstalled: boolean | undefined;
 test.beforeEach(async ({ page }, testInfo) => {
+  test.setTimeout(150_000);
   if (!/^emails (accounts|queue|settings) /.test(testInfo.title) || testInfo.title.endsWith('page loads')) return;
   if (mailInstalled === undefined) {
     mailInstalled = !(await (await page.request.get('/emails/accounts')).text()).includes('Install the mailserver');
   }
   test.skip(!mailInstalled, 'mailserver is not installed');
+  // the spec before this one switches IMAP and the mail server is still being recreated, the pages are empty until it runs
+  await expect.poll(async () => (await page.request.get('/emails/settings')).text(), { timeout: 120_000, intervals: [2_000] }).toContain('MailServer Status');
 });
 
 // ─── Accounts ───────────────────────────────────────────────────────────────
