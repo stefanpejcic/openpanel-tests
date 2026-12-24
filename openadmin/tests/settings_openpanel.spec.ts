@@ -137,7 +137,7 @@ test.describe('branding, nameservers and display', () => {
     const avatar = user.locator('button[aria-label="User settings"]').first();
     await expect(avatar.locator('img')).toHaveCount(0);
     if (want.avatar_type === 'letter') await expect(avatar).toContainText(PANEL_USER[0].toUpperCase());
-    else await expect(avatar.locator('svg').first()).toBeVisible();
+    else await expect(avatar.locator('i.ri-user-line')).toBeVisible();
   });
 
   test('menu style is the default for users who did not pick one', async () => {

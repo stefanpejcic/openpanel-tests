@@ -19,15 +19,11 @@ async function loaded(page: Page) {
   await expect(areas(page).first()).toBeAttached();
 }
 
-test('areas are listed under their sections and every check sits in its area', async ({ page }) => {
+test('areas are listed and every check sits in its area', async ({ page }) => {
   test.setTimeout(240_000);
   await loaded(page);
   await expect(page.getByRole('heading', { name: 'Security center', level: 1 })).toBeVisible();
   await expect(page.getByText(/Last checked /)).toBeVisible();
-  const sections = (await page.locator('main .sc-sh').allTextContents()).map(s => s.trim());
-  expect(sections).toEqual(expect.arrayContaining(['Security tools', 'Hardening']));
-  expect(sections.indexOf('Security tools')).toBeLessThan(sections.indexOf('Hardening'));
-
   // every area has a panel with at least one check, and each check points back at its area
   const ids = await areas(page).evaluateAll(l => l.map(b => (b as HTMLElement).dataset.g!));
   expect(ids.length).toBeGreaterThan(5);
@@ -176,7 +172,7 @@ test('Check again runs a new check and keeps the last result on screen', async (
   await loaded(page);
   await page.getByRole('button', { name: 'Check again' }).click();
   await expect(page).toHaveURL(new RegExp(PAGE));
-  await expect(page.getByText('Checking all security features. The page reloads when the check is complete.').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Checking…' })).toBeDisabled();
   await expect(areas(page).first()).toBeAttached();
   await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible({ timeout: 240_000 });
 });

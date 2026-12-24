@@ -1,10 +1,22 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+
+// domains that answer over plain http, asked on the server with the Host header so they don't need DNS
+async function sitesUp(page: Page, domains: string[]) {
+  const up = await Promise.all(domains.map(async domain => {
+    const res = await page.request.get(`http://${new URL(process.env.BASE_URL!).hostname}/`, { headers: { Host: domain }, failOnStatusCode: false, maxRedirects: 0, timeout: 10_000 }).catch(() => null);
+    return !!res && res.status() < 500;
+  }));
+  return domains.filter((_, i) => up[i]);
+}
 
 test('reboot', async ({ page }) => {
   // a real full server reboot (not just a service restart) can comfortably
   // take a few minutes; give it plenty of room so later tests in the run
   // don't start hitting the box while it's still coming back up.
-  test.setTimeout(420_000);
+  test.setTimeout(600_000);
+  // sites that work before the reboot have to work after it
+  const all = (await (await page.request.get('/security/bot-control?output=json')).json()).domains.map((d: { domain: string }) => d.domain);
+  const before = await sitesUp(page, all);
   await page.goto('/server/reboot');
 
   await page.locator('#reboot_type').selectOption('graceful');
@@ -32,4 +44,8 @@ test('reboot', async ({ page }) => {
     const res = await page.request.get(`http://${host}/`, { failOnStatusCode: false, maxRedirects: 0, timeout: 5_000 }).catch(() => null);
     return res ? res.status() : 0;
   }, { message: 'caddy (:80) did not come back after reboot', timeout: 120_000, intervals: [2000] }).toBeGreaterThan(0);
+  await expect.poll(async () => {
+    const up = await sitesUp(page, before);
+    return before.filter(d => !up.includes(d));
+  }, { message: 'websites that did not come back after reboot', timeout: 120_000, intervals: [5000] }).toEqual([]);
 });

@@ -147,14 +147,20 @@ test('without the Cloudflare IP ranges domains can not be restricted to Cloudfla
   const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
   const res = await page.request.post('/domains/cloudflare/toggle', { form: { csrf_token: csrf, domain_name: domain!, cloudflare_action: 'enable' }, headers: { Referer: page.url() } });
   expect(await res.text()).toContain('Cloudflare IP ranges are turned off');
-  await page.locator(`button[data-domain="${domain}"]`).click();
+  await expect(async () => {
+    if (await page.locator('#domain-menu').isHidden()) await page.locator(`button[data-domain="${domain}"]`).click();
+    await expect(page.locator('#domain-menu')).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.locator('.domain-menu-cloudflare')).toBeHidden();
   await open(page);
   await set(page, 'cloudflare_ranges', true);
   await saveOpenpanelSettings(page);
   await page.goto('/domains');
-  await page.locator(`button[data-domain="${domain}"]`).click();
-  await expect(page.locator('.domain-menu-cloudflare')).toBeVisible();
+  // a scroll closes the menu, also the one that brings the button into view
+  await expect(async () => {
+    if (await page.locator('#domain-menu').isHidden()) await page.locator(`button[data-domain="${domain}"]`).click();
+    await expect(page.locator('.domain-menu-cloudflare')).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
 });
 
 test('the next report is about this week and has no names in it', async ({ page }) => {
