@@ -25,7 +25,7 @@ const SERIAL_ACCOUNT = !!process.env.SERIAL_USERNAME;
 const ACTIVITY_SPEC = /zz-activity_log\.spec\.ts$/;
 
 // since OpenPanel#1253 an account runs one install at a time, a second one fails with "another installation is already in progress"
-const INSTALLER_SPECS = /[\\/](drupal|joomla|matomo|mediawiki|moodle|nextcloud|opencart|prestashop|wordpress|website_builder|java|nodejs|python|ruby|flarum|phpbb|dokuwiki|ojs|sofawiki|tinyfilemanager|tinyphotogallery|dotnet|php_app)\.spec\.ts$/;
+const INSTALLER_SPECS = /[\\/](drupal|joomla|matomo|mediawiki|moodle|nextcloud|opencart|prestashop|wordpress|website_builder|java|nodejs|python|ruby|flarum|phpbb|dokuwiki|ojs|sofawiki|tinyfilemanager|tinyphotogallery|dotnet|php_app|app_rollback)\.spec\.ts$/;
 
 // Spec files are independent of each other and run in parallel (--workers=N), tests inside a file stay in order.
 // tests/serial/ holds specs that change something account-wide (stop all containers, block the runner's IP,

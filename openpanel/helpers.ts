@@ -86,6 +86,7 @@ export const SUITE_DOMAINS = [
   'java.tests.openpanel.org',
   'ruby.tests.openpanel.org',
   'nodejs.tests.openpanel.org',
+  'rollback.tests.openpanel.org',
   'python.tests.openpanel.org',
   'extras.tests.openpanel.org',
   'flarum.tests.openpanel.org',
