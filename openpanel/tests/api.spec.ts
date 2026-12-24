@@ -1036,7 +1036,9 @@ for (const service of ['memcached', 'redis', 'valkey', 'opensearch', 'elasticsea
   // enable/disable/restart is a real container operation — opt-in only.
   mdescribe(`POST /api/cache/${service} restart`, () => {
     test('restarts the service', async () => {
-      const res = await api.post(`/api/cache/${service}`, { data: { action: 'restart' } });
+      // the first start pulls the image, opensearch and elasticsearch are over a gigabyte
+      test.setTimeout(300_000);
+      const res = await api.post(`/api/cache/${service}`, { data: { action: 'restart' }, timeout: 280_000 });
       expect(res.status()).toBe(200);
       expect((await res.json())).toHaveProperty('message');
     });

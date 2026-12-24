@@ -647,8 +647,8 @@ test('live visitors count', async ({ page }) => {
   const initialText = await page.locator('#visitors_data').innerText();
   const initialValue = parseInt(initialText, 10);
 
-  // 2. Trigger a real request
-  await page.request.get('https://wordpress.tests.openpanel.org');
+  // 2. Trigger a real request, another spec may reload caddy right then and close the kept connection
+  await page.request.get('https://wordpress.tests.openpanel.org', { maxRetries: 2 });
 
   // 3. Reload page
   await page.goto('/website?domain=wordpress.tests.openpanel.org');
@@ -680,7 +680,7 @@ test('waf on/off', async ({ page }) => {
 
   // a clean request passes either way, only an attack-looking one shows the firewall is on
   const attackUrl = `https://wordpress.tests.openpanel.org/?q=<script>alert(1)</script>`;
-  const status = async () => (await page.request.get(attackUrl, { failOnStatusCode: false })).status();
+  const status = async () => (await page.request.get(attackUrl, { failOnStatusCode: false, maxRetries: 2 })).status();
   if (isOn) {
     await expect.poll(status, { timeout: 30_000 }).toBeGreaterThanOrEqual(403);
   } else {

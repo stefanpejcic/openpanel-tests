@@ -143,20 +143,6 @@ test('emails accounts new-email button links to /emails/new', async ({ page }) =
   await expect(newBtn).toBeVisible();
 });
 
-test('export in the bulk actions downloads only the selected account', async ({ page }) => {
-  await page.goto('/emails');
-  const box = page.locator('#email-accounts tbody input.bulk-select-box').first();
-  test.skip(!(await box.isVisible()), 'no email accounts');
-  await box.check();
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.locator('[data-bulk-action="export"]').click(),
-  ]);
-  const csv = fs.readFileSync((await download.path())!, 'utf8').trim().split('\n');
-  expect(csv).toHaveLength(2);
-  expect(csv[1].split(',')[0]).toBe(await box.inputValue());
-});
-
 // ─── Create ──────────────────────────────────────────────────────────────────
 
 test('create email new page loads', async ({ page }) => {
@@ -209,6 +195,19 @@ test('create emails and verify dashboard count', async ({ page }) => {
   }
 });
 
+
+test('export in the bulk actions downloads only the selected account', async ({ page }) => {
+  await page.goto('/emails');
+  const box = page.locator('#email-accounts tbody input.bulk-select-box').first();
+  await box.check();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('[data-bulk-action="export"]').click(),
+  ]);
+  const csv = fs.readFileSync((await download.path())!, 'utf8').trim().split('\n');
+  expect(csv).toHaveLength(2);
+  expect(csv[1].split(',')[0]).toBe(await box.inputValue());
+});
 
 test('emails accounts search filters rows', async ({ page }) => {
   await page.goto('/emails');
@@ -617,16 +616,11 @@ test('email filters selector navigates to email filter page', async ({ page }) =
   await expect(page).toHaveURL(new RegExp(`emails/filter/${emailValue.replace('+', '\\+')}`));
 });
 
+// one of the accounts made above
+const FILTER_EMAIL = `${EMAILS[0]}@${DOMAIN}`;
+
 test('email filter GUI page loads for email', async ({ page }) => {
-  await page.goto('/emails');
-  const firstRow = page.locator('#email-accounts tbody tr').first();
-  if (!await firstRow.isVisible().catch(() => false)) { test.skip(); return; }
-
-  const address = await firstRow.locator('td').first().textContent();
-  if (!address?.includes('@')) { test.skip(); return; }
-
-  const email = address.trim();
-  await page.goto(`/emails/filter/${email}/gui`);
+  await page.goto(`/emails/filter/${FILTER_EMAIL}/gui`);
   await expect(page.getByRole('heading', { name: /email filters/i })).toBeVisible();
   await expect(page.getByText(/sieve filters for/i)).toBeVisible();
 
@@ -635,23 +629,7 @@ test('email filter GUI page loads for email', async ({ page }) => {
 });
 
 test('email filter — add a filter rule in GUI mode', async ({ page }) => {
-  await page.goto('/emails');
-
-  const firstRow = page.locator('#email-accounts tbody tr').first();
-
-  if (!(await firstRow.isVisible().catch(() => false))) {
-    test.skip();
-    return;
-  }
-
-  const email = (await firstRow.locator('td').first().textContent())?.trim();
-
-  if (!email?.includes('@')) {
-    test.skip();
-    return;
-  }
-
-  await page.goto(`/emails/filter/${encodeURIComponent(email)}/gui`);
+  await page.goto(`/emails/filter/${encodeURIComponent(FILTER_EMAIL)}/gui`);
 
   const filterNameInputs = page.getByPlaceholder('Filter name…');
   const existingFilterCount = await filterNameInputs.count();
@@ -669,14 +647,8 @@ test('email filter — add a filter rule in GUI mode', async ({ page }) => {
 });
 
 test('email filter raw mode shows textarea', async ({ page }) => {
-  await page.goto('/emails');
-  const firstRow = page.locator('#email-accounts tbody tr').first();
-  if (!await firstRow.isVisible().catch(() => false)) { test.skip(); return; }
-  const email = (await firstRow.locator('td').first().textContent())?.trim();
-  if (!email?.includes('@')) { test.skip(); return; }
-  await page.goto(`/emails/filter/${email}/raw`);
-  const textarea = page.locator('#raw_content');
-  await expect(textarea).toBeVisible();
+  await page.goto(`/emails/filter/${FILTER_EMAIL}/raw`);
+  await expect(page.locator('#raw_content')).toBeVisible();
   await expect(page.getByRole('button', { name: /save file/i })).toBeVisible();
 });
 

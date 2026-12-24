@@ -92,9 +92,8 @@ test('trash endpoints refuse names that are not in the trash', async ({ page }) 
   await expect(trashRow(page, KEEP)).toBeVisible();
 });
 
-// cleanTrashName lets ".." through (filepath.Base("..") is ".."), so deleteTrash?filename=.. RemoveAll's the whole ~/.local/share,
-// fixme until that's fixed in internal/modules/trash/crud.go since running it wipes the account's trash every time
-test.fixme('deleteTrash refuses ".." instead of removing ~/.local/share', async ({ page }) => {
+// Base("..") is still "..", without the check in the panel this wiped the whole ~/.local/share
+test('deleteTrash refuses ".." instead of removing ~/.local/share', async ({ page }) => {
   const del = await panelFetch(page, 'DELETE', '/file-manager/deleteTrash?filename=..');
   expect(del.json?.success, del.text).toBe(false);
   await page.goto('/files.trash');
