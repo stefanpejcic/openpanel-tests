@@ -138,7 +138,8 @@ test('a quota set by the admin is what IMAP reports', async ({ page }) => {
 });
 
 test('a receive restriction refuses mail and lifting it accepts it again', async ({ page }) => {
-  expect(await rcpt()).toMatch(/^250/);
+  // the mail server reloads after the change in the test before this one and may not greet the first time
+  await expect.poll(() => rcpt(), { timeout: 60_000, intervals: [3_000] }).toMatch(/^250/);
   await api(page, '/emails/api/restrict', { email: EMAIL, action: 'add', type: 'receive' });
   try {
     await expect.poll(() => rcpt(), { timeout: 60_000, intervals: [3_000] }).toMatch(/^5\d\d/);

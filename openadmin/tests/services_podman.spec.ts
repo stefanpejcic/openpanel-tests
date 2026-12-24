@@ -137,11 +137,14 @@ test('networks tab lists podman networks', async ({ page }) => {
 });
 
 test('disk usage tab shows podman system df output', async ({ page }) => {
+  test.setTimeout(120_000);
   await page.goto('/services/podman#diskusage');
   await page.getByRole('tab', { name: 'Disk Usage' }).click();
   await expect(page).toHaveURL(/#diskusage/);
 
   const rows = page.locator('#podman-diskusage-tbody tr');
+  // podman system df takes seconds on a busy server, wait for its answer either way
+  await expect(rows.first().or(page.getByText('Could not read disk usage.')).filter({ visible: true }).first()).toBeVisible({ timeout: 90_000 });
   const count = await rows.count();
   if (count === 0) {
     await expect(page.getByText('Could not read disk usage.')).toBeVisible();

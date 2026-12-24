@@ -90,7 +90,8 @@ test.describe('processes table', () => {
   test('strace', async ({ page }) => {
     const rows = page.locator('#processes_table tbody tr:visible');
 
-    const userRow = rows.filter({ hasText: 'testinguser' }).first();
+    // systemd --user runs all the time, the first row can be a command that ends or is stuck on the disk before strace attaches
+    const userRow = rows.filter({ hasText: 'testinguser' }).filter({ hasText: 'systemd --user' }).first();
     await userRow.getByRole('link', { name: 'Trace' }).click();
 
     await expect(page).toHaveURL(/\/server\/processes\/\d+\/strace/);
