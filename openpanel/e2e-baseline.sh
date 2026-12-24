@@ -6,6 +6,8 @@
 #
 # The admin suite turns modules off and recreates accounts, so whatever it
 # leaves behind must not decide whether the user panel suite passes.
+#   - on a locked test box (/root/.e2e-box.lock) what earlier runs left is removed and the settings are the shipped ones,
+#     so a spec sees the same server everywhere, not what piled up on this one
 #   - every module of the default feature set is enabled (missing ones added, nothing turned off)
 #   - the test account is on the "Developer plus" plan, made again from scratch when a password was given,
 #     the same for a second account the serial specs run on (SERIAL_USERNAME, default <username>2), printed for .env
@@ -24,6 +26,88 @@ restart=0
 ZONES=/etc/bind/zones
 # moved away at the end of this script, a run killed right then left it there
 [ -d "$ZONES.e2e" ] && [ ! -e "$ZONES" ] && mv "$ZONES.e2e" "$ZONES"
+
+# removes what earlier runs left (accounts, plans, feature sets, backups named by the specs) and puts the shipped settings back.
+# only on a locked test box, on any other server these could be somebody's settings
+clean_box() {
+    local OP=/etc/openpanel tmpl name kind f d
+    tmpl=$(mktemp -d)
+
+    # users first, a plan or reseller that still has some can't be deleted
+    opencli user-list --json 2>/dev/null </dev/null | python3 -c "
+import sys, json, re
+raw = sys.stdin.read()
+for u in json.loads(raw[raw.index('{'):])['data']:
+    if re.fullmatch(r'(SUSPENDED_\d+_)?pw[a-z]*\d+', u.get('username', '')): print(u['username'])
+" 2>/dev/null | while read -r name; do
+        echo "clean: deleting user $name"; opencli user-delete "$name" -y </dev/null >/dev/null 2>&1
+    done
+    # home folders a killed delete left without their system user
+    for d in /home/pw*; do
+        name=${d##*/}
+        [[ "$name" =~ ^pw[a-z]*[0-9]+$ ]] && ! id "$name" >/dev/null 2>&1 && { echo "clean: removing $d"; rm -rf --one-file-system "$d"; }
+    done
+    opencli admin list 2>/dev/null </dev/null | cut -d'|' -f1,2 | grep -E '^(pw[a-z0-9]*|tstreseller)[0-9]+\|(user|reseller)$' | while IFS='|' read -r name kind; do
+        echo "clean: deleting $kind $name"; opencli admin delete "$name" </dev/null >/dev/null 2>&1; rm -f "$OP/openadmin/resellers/$name.json"
+    done
+    opencli plan-list --json 2>/dev/null </dev/null | grep -oE '"name": *"pw[a-z]*[0-9]+"' | grep -oE 'pw[a-z]*[0-9]+' | while read -r name; do
+        echo "clean: deleting plan $name"; opencli plan-delete "$name" </dev/null >/dev/null 2>&1
+    done
+    for f in "$OP"/openpanel/features/*.txt; do
+        [[ "${f##*/}" =~ ^(pwfs[0-9]+|feature-[a-z0-9]{6,8})\.txt$ ]] && rm -f "$f"
+    done
+    rm -rf --one-file-system "$OP"/backups/system-pw[0-9]*
+
+    if ! curl -fsSL --max-time 60 https://codeload.github.com/stefanpejcic/openpanel-configuration/tar.gz/refs/heads/main | tar -xz --strip-components=1 -C "$tmpl"; then
+        echo "clean: the shipped configuration couldn't be downloaded, settings stay as they are"
+        rm -rf "$tmpl"; return
+    fi
+    # cat keeps the owner and mode of the file on the server
+    for f in openpanel/custom_code/{custom.css,custom.js,in_header.html,in_footer.html,welcome.html} openpanel/service/pagespeed.api \
+        openpanel/features/{basic,default,dns_only,mysql_only}.txt openadmin/config/notifications.ini php/options.txt \
+        bind9/zone_template.txt bind9/zone_template_ipv6.txt docker/compose/2.0/{.env,docker-compose.yml,autostart.services} \
+        $(cd "$tmpl" && find nginx/vhosts/1.1 caddy/templates -type f); do
+        [ -f "$tmpl/$f" ] && [ -f "$OP/$f" ] && ! cmp -s "$tmpl/$f" "$OP/$f" && { echo "clean: $f"; cat "$tmpl/$f" > "$OP/$f"; }
+    done
+    sed -i 's/^basic_auth=.*/basic_auth=no/; s/^basic_auth_username=.*/basic_auth_username=/; s/^basic_auth_password=.*/basic_auth_password=/' "$OP/openadmin/config/admin.ini"
+
+    # the user suite covers every feature, so the default set has them all; basic stays as shipped
+    python3 - "$tmpl/openpanel/conf/openpanel.config" "$CONF" "$FEATURES" <<'PY'
+import json, os, re, sys
+tmpl, conf, features = sys.argv[1:]
+line = re.compile(r'^([a-z][a-z0-9_]*)=(.*)$')
+shipped = dict(m.groups() for m in map(line.match, open(tmpl).read().split('\n')) if m)
+names = [f['name'] for f in json.load(open('/etc/openpanel/openadmin/config/features.json'))]
+plugins = '/etc/openpanel/openpanel/plugins'
+names += sorted(d for d in os.listdir(plugins) if os.path.isdir(os.path.join(plugins, d))) if os.path.isdir(plugins) else []
+open(features, 'w').write('\n'.join(dict.fromkeys(names)) + '\n')
+# empty when shipped means the server's own value (license, name servers, keys), except the ones the specs fill in
+filled = {'brand_name', 'logo', 'logo_dark', 'favicon', 'logout_url', 'template', 'ai_name', 'ai_instructions', 'mail_server', 'mail_username',
+          'mail_password', 'mail_default_sender'}
+own = {'enabled_modules', 'autoupdate', 'autopatch', 'dev_mode'}
+# the whole suite logs in from one ip
+suite = {'api': 'on', 'login_ratelimit': '100', 'enabled_modules': '"%s"' % ','.join(dict.fromkeys(names))}
+old = open(conf).read()
+def value(l):
+    m = line.match(l)
+    if not m: return l
+    k = m[1]
+    if k in suite: return '%s=%s' % (k, suite[k])
+    if k in shipped and k not in own and (shipped[k] or k in filled) and m[2].strip('"') != shipped[k].strip('"'):
+        print('clean: %s back to the shipped value' % k)
+        return '%s=%s' % (k, shipped[k])
+    return l
+new = '\n'.join(map(value, old.split('\n')))
+if new != old:
+    open(conf, 'w').write(new)
+    open('/run/e2e-config-changed', 'w').close()
+PY
+    [ -e /run/e2e-config-changed ] && { rm -f /run/e2e-config-changed; restart=1; }
+    rm -rf "$tmpl"
+    systemctl restart admin
+    for _ in $(seq 1 30); do curl -ksf --max-time 3 https://127.0.0.1:2087/login >/dev/null && break; sleep 2; done
+}
+if [ -d /root/.e2e-box.lock ]; then clean_box; fi
 
 # the api specs need the user API and the mongodb specs the mongodb feature, neither is on by default
 if [ -f "$CONF" ] && grep -q '^api=off' "$CONF"; then

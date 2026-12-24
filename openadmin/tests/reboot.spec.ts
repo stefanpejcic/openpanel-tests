@@ -26,4 +26,10 @@ test('reboot', async ({ page }) => {
     const res = await page.request.get(userPanel, { failOnStatusCode: false, timeout: 10_000 }).catch(() => null);
     return res ? res.status() : 0;
   }, { message: 'user panel (:2083) did not come back after reboot', timeout: 180_000, intervals: [3000] }).toBeGreaterThan(0);
+
+  // the websites have to be back too, not only the panel
+  await expect.poll(async () => {
+    const res = await page.request.get(`http://${host}/`, { failOnStatusCode: false, maxRedirects: 0, timeout: 5_000 }).catch(() => null);
+    return res ? res.status() : 0;
+  }, { message: 'caddy (:80) did not come back after reboot', timeout: 120_000, intervals: [2000] }).toBeGreaterThan(0);
 });

@@ -2,7 +2,6 @@ import { test, expect } from '@playwright/test';
 import { openSiteTab } from '../site-tabs';
 import { cmsSharedTests } from './lib/cms';
 import { ensureDomainPhp, ensureDomains, runInstaller } from '../helpers';
-import { currentWebserver } from '../webserver';
 
 const DOMAIN = 'moodle.tests.openpanel.org';
 
@@ -41,7 +40,6 @@ test.describe('Moodle autoinstaller', () => {
   });
 
   test('3. verify app is responding', async ({ page }) => {
-    test.skip(await currentWebserver(page) === 'apache', 'https://github.com/stefanpejcic/OpenPanel/issues/1206 Apache refuses the docroot symlink');
     const url = `https://${DOMAIN}/`;
     await page.goto(url);
 

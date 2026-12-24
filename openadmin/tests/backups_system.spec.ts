@@ -23,7 +23,8 @@ test('system backups page loads with Backups/Runs/Settings tabs', async ({ page 
 test('backups tab lists archives or shows the empty state', async ({ page }) => {
   await page.goto('/backups/system#backups');
 
-  const rows = page.locator('table tbody tr');
+  // only the archives, the hidden Runs tab has a table too
+  const rows = page.locator('table tbody tr').filter({ has: page.locator('button[onclick^="backupsDelete"]') });
   const count = await rows.count();
   if (count === 0) {
     await expect(page.getByText(/No backups found/)).toBeVisible();
@@ -39,7 +40,8 @@ test('backups tab lists archives or shows the empty state', async ({ page }) => 
 test('search filters the backups table', async ({ page }) => {
   await page.goto('/backups/system#backups');
 
-  const rows = page.locator('table tbody tr');
+  // only the archives, the hidden Runs tab has a table too
+  const rows = page.locator('table tbody tr').filter({ has: page.locator('button[onclick^="backupsDelete"]') });
   const count = await rows.count();
   test.skip(count === 0, 'No backup archives on this environment');
 

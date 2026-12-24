@@ -42,7 +42,9 @@ test.afterAll(async ({ browser }, testInfo) => {
     if (await del.count()) {
       await del.first().click();
       const ok = page.getByRole('alertdialog').getByRole('button', { name: /delete/i });
-      if (await ok.isVisible().catch(() => false)) await ok.click();
+      // the dialog opens after the click, an isVisible() here missed it and left the set behind on every run
+      await ok.click();
+      await expect(page.getByText('deleted successfully')).toBeVisible();
     }
   });
 });

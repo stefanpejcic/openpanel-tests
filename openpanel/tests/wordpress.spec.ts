@@ -400,7 +400,6 @@ test('wp manager data', async ({ page }) => {
 
 
 test('live preview', async ({ page }) => {
-  test.skip(true, 'https://github.com/stefanpejcic/OpenPanel/issues/1209 preview hostname gives Cloudflare 522');
   await page.goto('/website?domain=wordpress.tests.openpanel.org');
 
   const popupPromise = page.waitForEvent('popup');

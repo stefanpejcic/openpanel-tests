@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import dns from 'dns/promises';
 import { expectRestartNotice, restartOpenPanel, openUserPanel, withAdminPage, PANEL_USER } from '../op-settings';
 
 // every option on Settings > General is changed through the form and checked where it takes effect,
@@ -39,7 +40,11 @@ async function saveGeneral(page: Page, values: Partial<General>) {
 async function userDomain(page: Page): Promise<string | null> {
   await page.goto('/domains');
   const names = await page.locator('tr[data-domain]').evaluateAll(trs => trs.map(tr => tr.getAttribute('data-domain') || ''));
-  for (const d of names.filter(Boolean).slice(0, 15)) {
+  // only domains that point here, a test account's made up name can be somebody's real site
+  const ip = async (h: string) => (await dns.lookup(h, 4).catch(() => null))?.address;
+  const server = await ip(new URL(process.env.BASE_URL!).hostname);
+  const ips = await Promise.all(names.filter(Boolean).map(ip));
+  for (const d of names.filter(Boolean).filter((_, i) => ips[i] === server).slice(0, 15)) {
     const r = await page.request.get(`https://${d}/`, { maxRedirects: 0, timeout: 8_000 }).catch(() => null);
     if (r && r.status() < 500) return d;
   }
@@ -74,7 +79,7 @@ test('page shows the current values', async ({ page }) => {
 
 test('/openpanel path redirects to the user panel right after saving', async ({ page }) => {
   const domain = await userDomain(page);
-  test.skip(!domain, `${PANEL_USER} has no domain`);
+  test.skip(!domain, 'no domain that points to this server');
   const path = `pwpath${stamp}`;
   await saveGeneral(page, { openpanel_proxy: path });
   await expect(page.locator('[name="openpanel_proxy"]')).toHaveValue(path);
@@ -95,7 +100,8 @@ test('user panel port moves the panel and opens the firewall', async ({ page, br
   const port = original['2083_port'] === '2084' ? '2085' : '2084';
   await saveGeneral(page, { '2083_port': port });
   await expect(page.locator('[name="2083_port"]')).toHaveValue(port);
-  await expectRestartNotice(page);
+  // saving the port restarts csf, a page opened right then can lose its database connection
+  await expect(() => expectRestartNotice(page)).toPass({ timeout: 120_000 });
   await restartOpenPanel(page);
 
   // Login as user lands on the new port

@@ -113,7 +113,7 @@ test('phpmyadmin login link works only once', async ({ page, browser }) => {
   const login = page.waitForRequest(r => /\/pma\.php\?.*token=/.test(r.url()));
   await page.goto('/phpmyadmin');
   const link = (await login).url();
-  await expect(page).toHaveURL(/index\.php/);
+  await expect(page).toHaveURL(/index\.php/, { timeout: 30_000 });
   await expect(page.locator('body')).not.toContainText(/link has expired/i);
 
   // someone else with the same link, so without this browser's session

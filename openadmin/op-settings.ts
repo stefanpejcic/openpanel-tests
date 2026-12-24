@@ -88,6 +88,11 @@ export async function restartOpenPanel(page: Page) {
     return r.type === 'opaqueredirect' ? 303 : r.status;
   });
   expect(status, 'restart OpenPanel').toBeLessThan(400);
+  // the panel's database is made again with it, until it answers there are no plans and accounts to work with
+  await expect(async () => {
+    await page.goto('/user/new');
+    await expect(page.locator('input[name="plan_name"]').first()).toBeAttached({ timeout: 3_000 });
+  }).toPass({ timeout: 120_000 });
 }
 
 // a tab logged into the user panel as PANEL_USER through the admin's Login as user link
@@ -164,7 +169,7 @@ export async function restoreForm(page: Page, path: string, snap: Snapshot) {
 // a throwaway account for checks that only apply to new users
 export async function createUser(page: Page, username: string, password = 'Pw-Test-Pass-2026!', plan?: string) {
   await page.goto('/user/new');
-  if (plan) await page.locator(`input[name="plan_name"][value="${plan}"]`).check({ force: true });
+  if (plan) await page.locator(`input[name="plan_name"][value="${plan}" i]`).check({ force: true });
   await page.fill('[name="admin_username"]', username);
   await page.fill('[name="admin_password"]', password);
   await page.fill('[name="admin_email"]', `${username}@example.com`);

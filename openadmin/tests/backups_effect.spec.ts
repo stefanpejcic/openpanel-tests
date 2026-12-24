@@ -70,7 +70,8 @@ test('an account made while backups are admin run has them managed by the admini
   const original = await schedule(page);
   try {
     await setSchedule(page, 'daily');
-    await createUser(page, NEW_USER);
+    // Standard plan's features have no backups on a new server
+    await createUser(page, NEW_USER, undefined, 'Developer plus');
     const user = await loginAsUser(browser, testInfo, NEW_USER);
     // nothing to set up on such an account, it lands on restore and the destination settings are refused
     await user.goto('/backups');

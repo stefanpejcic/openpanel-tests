@@ -83,5 +83,5 @@ test('activity log of a reseller loads', async ({ page }) => {
   test.skip(await link.count() === 0, 'No reseller with activity');
   const href = (await link.getAttribute('href'))!;
   await page.goto(href);
-  await expect(page.getByRole('heading', { name: /^Activity Log: / })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Activity log: / })).toBeVisible();
 });

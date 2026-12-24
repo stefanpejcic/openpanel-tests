@@ -28,11 +28,22 @@ async function setDefault(page: Page, locale: string) {
   await expect(page.getByText(`Default locale set to '${base(locale)}'.`)).toBeVisible({ timeout: 30_000 });
 }
 
+async function install(page: Page, locale: string) {
+  await row(page, locale).getByRole('button', { name: 'Install' }).click();
+  await expect(page.getByText(`Locale '${locale}' installed successfully.`)).toBeVisible({ timeout: 300_000 });
+}
+
+async function remove(page: Page, locale: string) {
+  await row(page, locale).getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText(`Locale '${locale}' deleted.`)).toBeVisible({ timeout: 60_000 });
+}
+
 async function userLanguages(browser: any, testInfo: any): Promise<string[]> {
   const user = await openUserPanel(browser, testInfo);
   origin = userPanelOrigin(user);
   await user.goto('/account/language');
-  const codes = await user.locator('input[name="locale"]').evaluateAll(i => i.map(x => (x as HTMLInputElement).value));
+  const codes = await user.locator('button[name="locale"]').evaluateAll(b => b.map(x => (x as HTMLButtonElement).value));
   await user.context().close();
   return codes;
 }
@@ -49,28 +60,32 @@ test.afterAll(async ({ browser }, testInfo) => {
 });
 
 test('the default locale is the login page language', async ({ page, browser }, testInfo) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
+  const german = (await localesJSON(page)).translations.find(t => t.locale.startsWith('de-'))!;
+  test.skip(german.is_default, 'German is already the default');
+  const de = german.locale;
   await page.goto('/settings/locales');
-  const de = await page.locator('#tour-locales-table input[name="default"][value^="de-"]').first().getAttribute('value').catch(() => null);
-  test.skip(!de, 'German is not installed or is already the default');
+  // a new server only has English
+  if (!german.installed) await install(page, de);
 
-  await setDefault(page, de!);
+  await setDefault(page, de);
   if (!origin) await userLanguages(browser, testInfo);
   // the panel's cached default is dropped on save, no restart
   // a browser language with no translation, so the server default decides
   const login = await openUserPanelLoggedOut(browser, origin, 'xx-XX');
   await expect(async () => {
     await login.reload();
-    await expect(login.getByText('Kennwort vergessen?')).toBeVisible({ timeout: 3_000 });
+    await expect(login.getByText('Benutzername')).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 60_000 });
 
   test.skip(!originalDefault, 'no default locale to go back to');
   await setDefault(page, originalDefault);
   await expect(async () => {
     await login.reload();
-    await expect(login.getByText('Forgot password?')).toBeVisible({ timeout: 3_000 });
+    await expect(login.getByText('Username')).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 60_000 });
   await login.context().close();
+  if (!german.installed) await remove(page, de);
 });
 
 test('an installed locale is offered to users and gone after delete', async ({ page, browser }, testInfo) => {
@@ -80,16 +95,14 @@ test('an installed locale is offered to users and gone after delete', async ({ p
   test.skip(await installable.count() === 0, 'every locale is already installed');
   const locale = (await installable.first().locator('input[name="locale"]').getAttribute('value'))!;
 
-  await installable.first().getByRole('button', { name: 'Install' }).click();
-  await expect(page.getByText(`Locale '${locale}' installed successfully.`)).toBeVisible({ timeout: 300_000 });
+  await install(page, locale);
   await expect(row(page, locale).getByRole('button', { name: 'Delete' })).toBeVisible();
-  expect(await userLanguages(browser, testInfo)).toContain(base(locale));
+  // the panel starts again with the new list, that takes a few seconds
+  await expect(async () => expect(await userLanguages(browser, testInfo)).toContain(base(locale))).toPass({ timeout: 90_000 });
 
-  await row(page, locale).getByRole('button', { name: 'Delete' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
-  await expect(page.getByText(`Locale '${locale}' deleted.`)).toBeVisible({ timeout: 60_000 });
+  await remove(page, locale);
   await expect(row(page, locale).getByRole('button', { name: 'Install' })).toBeVisible();
-  expect(await userLanguages(browser, testInfo)).not.toContain(base(locale));
+  await expect(async () => expect(await userLanguages(browser, testInfo)).not.toContain(base(locale))).toPass({ timeout: 90_000 });
 });
 
 test('an outdated locale is updated', async ({ page }) => {

@@ -30,7 +30,7 @@ test('list databases', async ({ page }) => {
 
 test('create database', async ({ page }) => {
   // waits up to 120s below for a fresh account's MongoDB to start
-  test.setTimeout(3 * 60_000);
+  test.setTimeout(4 * 60_000);
   // a fresh account's MongoDB was only just started by the list test, the form sends us back until it answers
   await expect(async () => {
     await navigateToMongoDBPage(page);
@@ -40,7 +40,8 @@ test('create database', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Database Name' }).fill('stefan_mongo');
   await page.getByRole('button', { name: 'Create Database' }).click();
   const created = page.locator('#dbCreated');
-  await expect(created).toContainText('stefan_mongo', { timeout: 25000 });
+  // mongosh gets half a core, with the rest of the suite running this went over 25s
+  await expect(created).toContainText('stefan_mongo', { timeout: 60_000 });
   await expect(page).toHaveURL(/mongodb\/new\?created=stefan_mongo/);
   await expect(created.locator('a[href$="/assign?database_name=stefan_mongo"]')).toBeVisible();
   await expect(created.locator('a[href="/mongodb/import/stefan_mongo"]')).toBeVisible();
