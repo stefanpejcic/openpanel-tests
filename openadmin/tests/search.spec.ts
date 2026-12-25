@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 // The sidebar search box (#searchInput) debounces 300ms then queries
 // /search/pages, /search/users, /search/websites in parallel and renders
-// matching results into #filteredDropdown -- present on every page.
+// matching results into #filteredDropdown in place of the menu -- present on every page.
 
 test('searching a known page surfaces it in the dropdown and navigates on click', async ({ page }) => {
   await page.goto('/dashboard');
@@ -94,12 +94,12 @@ test('searching an existing website surfaces a website result', async ({ page })
   );
 });
 
-test('clearing the search query restores the dropdown results', async ({ page }) => {
+test('results take the place of the menu, clearing the search brings it back', async ({ page }) => {
   await page.goto('/dashboard');
 
   const search = page.locator('#searchInput');
   const dropdown = page.locator('#filteredDropdown');
-  const results = dropdown.locator('li');
+  const menu = page.locator('#top-menu');
 
   await expect(search).toBeVisible();
 
@@ -111,18 +111,15 @@ test('clearing the search query restores the dropdown results', async ({ page })
     dropdown.getByRole('link', { name: /Firewall/i }).first()
   ).toBeVisible();
 
-  const filteredCount = await results.count();
+  await expect(menu).toBeHidden();
 
-  // Clear the query.
   await search.fill('');
+  await expect(dropdown).toBeHidden();
+  await expect(menu).toBeVisible();
+
+  await search.fill('zzznomatchzzz');
+  await expect(page.locator('#sidebar-search-box').getByText('No results')).toBeVisible();
+  await search.press('Escape');
   await expect(search).toHaveValue('');
-
-  // The dropdown remains open, but the full result set is restored.
-  await expect(dropdown).toBeVisible();
-
-  await expect
-    .poll(async () => results.count())
-    .toBeGreaterThanOrEqual(filteredCount);
-
-  console.log('clearing the search query restored the dropdown results');
+  await expect(menu).toBeVisible();
 });
