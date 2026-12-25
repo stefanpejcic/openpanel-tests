@@ -8,7 +8,7 @@ test('domain logs selector page loads when no domain chosen', async ({ page }) =
   console.log('domain logs selector page loaded without error');
 });
 
-test('domain access logs table loads with search/columns for a real domain', async ({ page }) => {
+test('domain access logs opens with details and raw view for a real domain', async ({ page }) => {
   await page.goto('/domains');
   // the row links are built in the browser, the row itself has the domain and its owner
   const row = page.locator('tr[data-domain][data-owner]').first();
@@ -25,19 +25,22 @@ test('domain access logs table loads with search/columns for a real domain', asy
   // when no log file exists yet, the route redirects back to the selector
   // page (/domains/log) with a flash instead of staying on the domain URL
   if (page.url().includes(`/domains/log/${domain}`)) {
-    const table = page.locator('#databases-table');
+    const rows = page.locator('tr.al-row');
 
-    if (await table.isVisible().catch(() => false)) {
-      await expect(page.locator('#showAllCheckbox')).toHaveCount(await page.locator('#showAllCheckbox').count());
-      await expect(page.locator('#dropdownToggleButton')).toBeVisible();
-      console.log(`domain access logs table loaded for ${domain}`);
+    if (await rows.count()) {
+      await rows.first().click();
+      await expect(page.locator('tr.al-detail')).toBeVisible();
+      await page.getByRole('button', { name: 'Raw', exact: true }).click();
+      await expect(page.locator('pre[aria-label="Raw log lines"]')).toContainText('"request"');
+      await expect(page).toHaveURL(/view=raw/);
+      console.log(`domain access log loaded for ${domain}`);
     } else {
-      await expect(page.getByText(/Log file (not found|for domain .* is empty)/)).toBeVisible();
-      console.log(`no access log file found for ${domain} (expected on environments without traffic yet)`);
+      await expect(page.getByText('No requests since the log was last rotated.')).toBeVisible();
+      console.log(`access log of ${domain} is empty (expected on environments without traffic yet)`);
     }
   } else {
     await expect(page).toHaveURL(/domains\/log\/?$/);
-    await expect(page.getByText(/Log file (not found|for domain .* is empty)/)).toBeVisible();
+    await expect(page.getByText(/Log file not found/)).toBeVisible();
     console.log(`no access log file found for ${domain}, redirected with flash`);
   }
 });
