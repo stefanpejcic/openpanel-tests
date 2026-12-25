@@ -64,7 +64,7 @@ test('wrong password is rejected and keeps the terminal closed', async ({ page }
   test.skip(response?.status() === 403, 'Terminal disabled or current user lacks access');
 
   await page.locator('#term-auth-pw').fill('definitely-not-the-password');
-  await page.locator('#term-auth-pw').press('Enter');
+  await page.getByRole('button', { name: 'Open terminal' }).click();
 
   await expect(page.locator('#term-auth-err')).toBeVisible();
   await expect(page.locator('#term-auth')).toBeVisible();
@@ -80,7 +80,7 @@ test('correct password opens the terminal', async ({ page }) => {
   test.skip(response?.status() === 403, 'Terminal disabled or current user lacks access');
 
   await page.locator('#term-auth-pw').fill(password!);
-  await page.locator('#term-auth-pw').press('Enter');
+  await page.getByRole('button', { name: 'Open terminal' }).click();
 
   // the overlay goes away and the websocket connects
   await expect(page.locator('#term-auth')).toBeHidden();
