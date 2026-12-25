@@ -114,7 +114,7 @@ async function apiPost(api: APIRequestContext, data: object) {
 
 test('page loads with module switch, traffic report and per-site policies', async ({ page }) => {
   await page.goto('/security/bot-control');
-  await expect(page.getByRole('heading', { name: 'AI & bot control' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI & bot control', exact: true })).toBeVisible();
   // no badge anymore, the header has Disable module when it's on and the page an Enable module button when off
   await expect(page.getByRole('button', { name: /^(Enable|Disable) module$/ }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: "Who's hitting the server" })).toBeVisible();
