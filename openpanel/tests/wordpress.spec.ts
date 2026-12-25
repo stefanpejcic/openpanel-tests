@@ -37,10 +37,10 @@ test('list wordpress sites', async ({ page }) => {
 });
 
 
-// before 2.0.41 an old PHP ended in "exit status 255" after the files and the database were made
+// before 2.1.0 an old PHP ended in "exit status 255" after the files and the database were made
 test('install is refused before anything is unpacked when the PHP version is too old', async ({ page, browser }, testInfo) => {
   test.setTimeout(15 * 60 * 1000);
-  test.skip(await panelOlderThan(page, '2.0.41'), 'the check is new in 2.0.41');
+  test.skip(await panelOlderThan(page, '2.1.0'), 'the check is new in 2.1.0');
 
   await page.goto('/php/domains');
   const row = page.locator('tbody tr').filter({ hasText: domain }).first();

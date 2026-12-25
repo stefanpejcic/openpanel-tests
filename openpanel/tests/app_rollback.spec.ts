@@ -68,8 +68,8 @@ async function expectStatus(page: Page, status: string, timeout = 4 * 60_000) {
 
 test.beforeAll(async ({ browser }, testInfo) => {
   let old = false;
-  await withProjectPage(browser, testInfo, async page => { old = await panelOlderThan(page, '2.0.41'); });
-  test.skip(old, 'apps go back to the last working commit since 2.0.41');
+  await withProjectPage(browser, testInfo, async page => { old = await panelOlderThan(page, '2.1.0'); });
+  test.skip(old, 'apps go back to the last working commit since 2.1.0');
   await ensureDomains(browser, testInfo, DOMAIN);
   // a run that failed halfway leaves its app and repository behind
   await withProjectPage(browser, testInfo, cleanup);

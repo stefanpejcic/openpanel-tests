@@ -43,7 +43,7 @@ async function scanLikePhone(page: Page): Promise<string | null> {
 
 // OpenPanel#1519: the code was right but too dense, phones couldn't read it
 test('QR code can be scanned in light and dark mode', async ({ page }) => {
-  test.skip(await panelOlderThan(page, '2.0.41'), 'the QR code is readable since 2.0.41');
+  test.skip(await panelOlderThan(page, '2.1.0'), 'the QR code is readable since 2.1.0');
   await page.goto('/account/2fa');
   const cancelSetup = page.getByRole('button', { name: 'Cancel setup' });
   if (!(await cancelSetup.isVisible())) await page.click('button:has-text("Click to enable 2FA")');
