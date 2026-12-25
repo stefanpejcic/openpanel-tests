@@ -10,13 +10,14 @@ test('check updates page', async ({ page, context }) => {
   const version = versionText?.match(/(\d+\.\d+\.\d+)/)?.[1];
   expect(version).toBeTruthy();
 
-  const listbox = page.getByRole('listbox');
+  const listbox = page.locator('#rollback_version');
   await expect(listbox).toBeVisible();
 
   // options are populated asynchronously via fetchTags(), so wait for them
-  await expect(listbox.locator('option').first()).toBeAttached({ timeout: 10_000 });
+  const versions = listbox.locator('option', { hasText: /\d+\.\d+\.\d+/ });
+  await expect(versions.first()).toBeAttached({ timeout: 10_000 });
 
-  const options = await listbox.locator('option').allTextContents();
+  const options = await versions.allTextContents();
   expect(options.length).toBeGreaterThan(0);
 
   const toNum = (v: string) => v.split('.').map(Number);
@@ -43,26 +44,35 @@ test('check updates page', async ({ page, context }) => {
 // every preference is saved, then the one the server had is put back, test servers keep auto updates off
 test('update preferences are saved and the original is put back', async ({ page }) => {
   await page.goto('/settings/updates');
-  const combobox = page.locator('select[name="preference"]');
+  const picked = page.locator('input[name="preference"]:checked');
+  const pick = (value: string) => page.locator(`input[name="preference"][value="${value}"]`).check();
   // exact, the unsaved changes bar adds a Save changes button too
   const saveBtn = page.getByRole('button', { name: 'Save', exact: true });
-  const original = await combobox.inputValue();
+  const original = await picked.inputValue();
 
   try {
     for (const option of ['major_only', 'minor_only', 'none', 'minor_and_major']) {
-      await combobox.selectOption(option);
+      await pick(option);
       await saveBtn.click();
       await expect(page.getByText(/saved successfully/i)).toBeVisible();
       await page.reload();
-      await expect(combobox).toHaveValue(option);
+      await expect(picked).toHaveValue(option);
     }
   } finally {
-    await combobox.selectOption(original);
+    await pick(original);
     await saveBtn.click();
     await expect(page.getByText(/saved successfully/i)).toBeVisible();
   }
   await page.reload();
-  await expect(combobox).toHaveValue(original);
+  await expect(picked).toHaveValue(original);
+});
+
+test('update history shows how each update ended and links to its log', async ({ page }) => {
+  await page.goto('/settings/updates');
+  await expect(page.getByRole('heading', { name: 'Update history' })).toBeVisible();
+  const log = page.locator('main a[href^="/settings/updates/log/"]').first();
+  test.skip((await log.count()) === 0, 'no update ran on this server');
+  expect((await page.request.get((await log.getAttribute('href'))!)).status()).toBe(200);
 });
 
 // it replaces the running build, so only where that's wanted

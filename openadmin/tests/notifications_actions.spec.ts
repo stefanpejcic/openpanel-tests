@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { createUser, deleteUser } from '../op-settings';
 
-// Notifications: one alert of the spec's own is snoozed, unsnoozed and deleted from its row menu,
+// Notifications: one alert of the spec's own is snoozed, unsnoozed and deleted from its menu,
 // bad durations and line numbers are refused
 
 const stamp = Date.now() % 100000;
@@ -15,11 +15,12 @@ test.afterAll(async ({ browser }, testInfo) => {
   await ctx.close();
 });
 
-test('an alert is snoozed, unsnoozed and deleted from its row', async ({ page }) => {
+test('an alert is snoozed, unsnoozed and deleted from its menu', async ({ page }) => {
   test.setTimeout(360_000);
   await createUser(page, USER);
   const list = `/notifications?q=${USER}`;
-  const row = page.locator('tr', { has: page.getByText(TITLE, { exact: true }) });
+  // the menu and the buttons are on the opened notification, not in the list on the left
+  const row = page.locator('article', { has: page.getByRole('heading', { name: TITLE, exact: true }) });
   await expect(async () => {
     await page.goto(list);
     await expect(row).toHaveCount(1, { timeout: 3_000 });

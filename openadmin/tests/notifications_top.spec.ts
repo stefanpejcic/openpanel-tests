@@ -29,15 +29,7 @@ test('search filters the notifications table', async ({ page }) => {
     'No notifications recorded on this environment'
   );
 
-  // Columns:
-  // 0 = Time
-  // 1 = Status (hidden)
-  // 2 = Notification
-  // 3 = Details
-  // 4 = Actions
-  // the title cell is found by its content, a cluster master adds a Server column before it
-  const titleCell = (row: any) => row.locator('td:not([data-cluster-server])').nth(2);
-  const firstTitle = (await titleCell(rows.first()).innerText()).split('\n')[0].trim();
+  const firstTitle = (await rows.first().locator('.nt-title').innerText()).trim();
 
   expect(firstTitle).not.toBe('');
 
@@ -64,11 +56,11 @@ test('search filters the notifications table', async ({ page }) => {
 test('acknowledge a single unread notification', async ({ page }) => {
   await page.goto('/notifications');
 
-  const ack = page.locator('#notifications_table tbody button[aria-label^="Acknowledge "]').first();
+  const ack = page.locator('article button[aria-label^="Acknowledge "]').first();
   test.skip((await ack.count()) === 0, 'No unread notifications to acknowledge');
 
-  // the button stays in the row but hidden, Undo is shown in its place
-  const buttons = page.locator('#notifications_table tbody button[aria-label^="Acknowledge "]').filter({ visible: true });
+  // the button stays there but hidden, Undo is shown in its place
+  const buttons = page.locator('article button[aria-label^="Acknowledge "]').filter({ visible: true });
   const unreadBefore = await buttons.count();
   await ack.click();
   await expect(buttons).toHaveCount(unreadBefore - 1);
@@ -76,7 +68,7 @@ test('acknowledge a single unread notification', async ({ page }) => {
   console.log('acknowledged a single unread notification');
 });
 
-test('row menu has settings and delete, and closes on outside click', async ({ page }) => {
+test('the menu has settings and delete, and closes on outside click', async ({ page }) => {
   await page.goto('/notifications');
 
   const menu = page.locator('details.nt-menu').first();
@@ -94,7 +86,7 @@ test('row menu has settings and delete, and closes on outside click', async ({ p
   await page.mouse.click(5, 5);
   await expect(list).toBeHidden();
 
-  console.log('row menu opens with its actions and closes on outside click');
+  console.log('menu opens with its actions and closes on outside click');
 });
 
 test('delete single notification requires a second confirm click', async ({ page }) => {
@@ -118,8 +110,8 @@ test('delete single notification requires a second confirm click', async ({ page
 test('manage link and turn off link point at the right pages', async ({ page }) => {
   await page.goto('/notifications');
 
-  // the manage link is the first item in the row's three dot menu
-  const manage = page.locator('#notifications_table tbody .nt-menu-list a.nt-manage').first();
+  // the manage link is the first item in the three dot menu
+  const manage = page.locator('.nt-menu-list a.nt-manage').first();
   if ((await manage.count()) > 0) {
     const href = await manage.getAttribute('href');
     expect(href).toMatch(/^\//);
@@ -148,7 +140,7 @@ test('acknowledge all button is present and submits without confirmation', async
 
   await ackAllButton.click();
   await page.waitForLoadState('load');
-  await expect(page.locator('#notifications_table tbody button[aria-label^="Acknowledge "]')).toHaveCount(0);
+  await expect(page.locator('article button[aria-label^="Acknowledge "]')).toHaveCount(0);
 
   console.log('acknowledge all marked all notifications as read');
 });
@@ -171,6 +163,7 @@ test('clicking and selecting text in a row does not stop the acknowledge on hove
   await page.goto('/notifications');
   const row = page.locator('tr[data-ack]').first();
   test.skip((await row.count()) === 0, 'No unread notifications to acknowledge');
+  await row.scrollIntoViewIfNeeded();
   // nothing is really acknowledged, only the request counts
   const posts: string[] = [];
   await page.route('**/notifications/mark_as_read/*', route => { posts.push(route.request().url()); return route.fulfill({ json: { ok: true } }); });
@@ -182,4 +175,50 @@ test('clicking and selecting text in a row does not stop the acknowledge on hove
   await page.mouse.up();
   await page.mouse.click(box.x + 320, box.y + 20);
   await expect.poll(() => posts.length, { timeout: 6000 }).toBe(1);
+});
+
+test('every notification is open and the list follows the click, the scroll, the keyboard and the mouse', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route('**/notifications/mark_as_read/*', route => route.fulfill({ json: { ok: true } }));
+  await page.goto('/notifications');
+  const rows = page.locator('tr[data-n]');
+  const items = page.locator('article[data-n]');
+  test.skip((await rows.count()) < 12, 'needs at least 12 notifications');
+  await expect(items).toHaveCount(await rows.count());
+  const id = (i: number) => rows.nth(i).getAttribute('data-n');
+  const picked = page.locator('tr[aria-selected="true"]');
+  await expect(picked).toHaveAttribute('data-n', (await id(0))!);
+
+  await rows.nth(4).locator('.nt-title').click();
+  await expect(picked).toHaveAttribute('data-n', (await id(4))!);
+  await expect.poll(() => items.nth(4).evaluate(e => Math.abs(e.getBoundingClientRect().top - 64))).toBeLessThan(3);
+  await page.keyboard.press('ArrowDown');
+  await expect(picked).toHaveAttribute('data-n', (await id(5))!);
+
+  // the one under the mouse, also while the page scrolls under it
+  const under = () => page.evaluate(() => document.elementFromPoint(1000, 600)?.closest('article')?.getAttribute('data-n'));
+  await page.mouse.move(1000, 600);
+  await expect(picked).toHaveAttribute('data-n', (await under())!);
+  await page.mouse.wheel(0, 700);
+  await expect(async () => {
+    expect(await picked.getAttribute('data-n')).toBe(await under());
+    await expect(picked).toBeInViewport();
+  }).toPass({ timeout: 5_000 });
+
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await expect(picked).toHaveAttribute('data-n', (await id(0))!);
+});
+
+test('the bar for selected notifications is as wide as the list', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/notifications');
+  const boxes = page.locator('#notifications_table tbody input.bulk-select-box');
+  test.skip((await boxes.count()) === 0, 'no notifications to select');
+  await boxes.first().check();
+  const bar = page.locator('#bulk-actions-bar');
+  await expect(bar).toBeVisible();
+  const list = (await page.locator('[data-bulk-box]').boundingBox())!;
+  await expect.poll(async () => Math.round((await bar.boundingBox())!.width)).toBe(Math.round(list.width));
+  expect(await bar.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
 });

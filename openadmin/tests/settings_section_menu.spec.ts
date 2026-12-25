@@ -17,7 +17,7 @@ test('long pages have a menu of their sections', async ({ page }) => {
     await expect(links, url).toHaveText(titles);
     expect(titles.length, url).toBeGreaterThan(1);
     for (const name of await links.allInnerTexts()) expect(name.trim(), `${url}: every section has a name`).toMatch(/\w{2,}/);
-    if (url === '/settings/notifications') await expect(links.nth(1)).toHaveText('Webhook');
+    if (url === '/settings/notifications') await expect(links.nth(1)).toHaveText('Webhooks');
     expect(await links.locator('path[d^="M12 15a3 3"]').count(), `${url}: every section has its icon`).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${url}: nothing is cut off`).toBeLessThanOrEqual(0);
     await expect(links.locator('svg'), url).toHaveCount(titles.length);

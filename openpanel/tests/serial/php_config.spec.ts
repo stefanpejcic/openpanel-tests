@@ -133,7 +133,8 @@ test('edit php options', async ({ page }) => {
   await page.click('#submit_version');
 
   const successRegex = new RegExp(`${randomVersion} Options`, 'i');
-  await expect(page.getByText(successRegex).first()).toBeVisible();
+  // the tab bar has the same text hidden on wide screens
+  await expect(page.getByText(successRegex).filter({ visible: true }).first()).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/php/php${randomVersion}/options`));
 
   // 1. max_execution_time

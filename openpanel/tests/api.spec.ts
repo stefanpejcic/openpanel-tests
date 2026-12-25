@@ -686,7 +686,9 @@ test.describe('GET /api/php/:version/extensions', () => {
     const versionsRes = await api.get('/api/php/versions');
     const { versions } = await versionsRes.json();
     test.skip(!versions?.length, 'no PHP versions installed on this panel');
-    const res = await api.get(`/api/php/${versions[0]}/extensions`);
+    // the first call starts the PHP container, on a new account that downloads its image
+    test.setTimeout(180_000);
+    const res = await api.get(`/api/php/${versions[0]}/extensions`, { timeout: 150_000 });
     expect([200, 400]).toContain(res.status()); // 400 on LiteSpeed panels
     if (res.status() === 200) {
       expect(Array.isArray((await res.json()).extensions)).toBe(true);

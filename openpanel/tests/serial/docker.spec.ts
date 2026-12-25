@@ -133,12 +133,13 @@ async function startStop(page: Page, row: Locator, action: 'start' | 'stop') {
   await Promise.all([
     page.waitForResponse(resp =>
       resp.url().includes(`/containers/${action}/`) && resp.request().method() === 'POST'
-    , { timeout: 120_000 }),
+    , { timeout: 240_000 }),
+    // the first start downloads the image, varnish took 111 s next to other downloads
     // the form posts and the click waits for that navigation: starting elasticsearch (a JVM) takes ~35 s, past the
     // 30 s the test gives every action
-    btn.click({ timeout: 120_000 }),
+    btn.click({ timeout: 240_000 }),
   ]);
-  await expect(page.locator('body')).toContainText(action === 'start' ? /(?<!de)activated successfully/i : /deactivated successfully/i, { timeout: 30_000 });
+  await expect(page.locator('body')).toContainText(action === 'start' ? /(?<!de)activated successfully/i : /deactivated successfully/i, { timeout: 90_000 });
 }
 
 // every container gets its limits and running state back, the specs after this one still need them
@@ -206,7 +207,7 @@ test('add new service form loads', async ({ page }) => {
   await expect(page.locator('input#cpu')).toBeVisible();
   await expect(page.locator('input#ram_amount')).toBeVisible();
   await expect(page.locator('main button[type="submit"]')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).locator('a[href="/containers"]')).toBeVisible();
+  await expect(page.locator('header a[href="/containers"]:visible, main a[href="/containers"]:visible').first()).toBeVisible();
 });
 
 test('add new service - invalid name shows error', async ({ page }) => {
@@ -312,7 +313,7 @@ test('add new service - add and remove volume entry', async ({ page }) => {
 
 test('add new service - Back to Containers link works', async ({ page }) => {
   await page.goto('/containers/new');
-  await page.getByRole('navigation', { name: 'Breadcrumb' }).locator('a[href="/containers"]').click();
+  await page.locator('header a[href="/containers"]:visible, main a[href="/containers"]:visible').first().click();
   await page.waitForLoadState('networkidle');
   expect(page.url()).toContain('/containers');
   await expect(page.locator('h1')).toContainText('Containers');
