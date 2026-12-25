@@ -51,7 +51,7 @@ test('time range selector changes period via query param', async ({ page }) => {
 test('view toggle switches between line and grid views', async ({ page }) => {
   await page.goto('/server/resource-usage/history');
 
-  await page.locator('a[title="Grid / table"]').click();
+  await page.locator('a[title="Table"]').click();
   await expect(page).toHaveURL(/view=grid/);
   await expect(page.locator('#view-line')).toBeHidden();
 
