@@ -62,14 +62,34 @@ test('view toggle switches between line and grid views', async ({ page }) => {
   console.log('view toggle switched grid <-> line');
 });
 
-test('refresh button reloads the page', async ({ page }) => {
+test('live charts continue from the history', async ({ page }) => {
+  await page.goto('/server/resource-usage');
+  await expect(page.getByRole('link', { name: 'View history' })).toHaveAttribute('href', '/server/resource-usage/history');
+  const saved = await page.evaluate(() => (window as any).recentUsage.length);
+  const points = () => page.evaluate(() => (window as any).Chart.getChart('chart-cpu').data.labels.length);
+  await expect.poll(points).toBeGreaterThan(Math.min(saved, 59));
+  await expect(page.locator('[data-tile="cpu"] [data-usage-value]')).toHaveText(/^\d+%$/);
+});
+
+test('dragging over a history chart zooms all of them', async ({ page }) => {
   await page.goto('/server/resource-usage/history');
-
-  await Promise.all([
-    page.waitForLoadState('load'),
-    page.getByRole('button', { name: 'Refresh' }).click(),
-  ]);
-
-  await expect(page.getByRole('heading', { name: 'Resource Usage History' })).toBeVisible();
-  console.log('refresh button reloaded the page');
+  const first = () => page.evaluate(() => ['chart-cpu', 'chart-load'].map(id => (window as any).Chart.getChart(id).data.labels[0]));
+  await expect(page.locator('#usage-tiles')).toBeVisible();
+  const before = await first();
+  await page.locator('#chart-mem').hover();
+  await expect(page.locator('#chart-tooltip')).toContainText(/RAM\d+%Swap\d+%/);
+  // the hover scrolled down to that chart
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const box = (await page.locator('#chart-cpu').boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.4, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.7, box.y + 60, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator('#usage-zoom')).toBeVisible();
+  const zoomed = await first();
+  expect(zoomed[0]).not.toBe(before[0]);
+  expect(zoomed[1]).toBe(zoomed[0]);
+  await page.getByRole('button', { name: 'Reset zoom' }).click();
+  await expect(page.locator('#usage-zoom')).toBeHidden();
+  expect(await first()).toEqual(before);
 });

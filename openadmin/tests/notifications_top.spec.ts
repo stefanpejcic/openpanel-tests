@@ -67,10 +67,11 @@ test('acknowledge a single unread notification', async ({ page }) => {
   const ack = page.locator('#notifications_table tbody button[aria-label^="Acknowledge "]').first();
   test.skip((await ack.count()) === 0, 'No unread notifications to acknowledge');
 
-  const unreadBefore = await page.locator('#notifications_table tbody button[aria-label^="Acknowledge "]').count();
+  // the button stays in the row but hidden, Undo is shown in its place
+  const buttons = page.locator('#notifications_table tbody button[aria-label^="Acknowledge "]').filter({ visible: true });
+  const unreadBefore = await buttons.count();
   await ack.click();
-  await page.waitForLoadState('load');
-  await expect(page.locator('#notifications_table tbody button[aria-label^="Acknowledge "]')).toHaveCount(unreadBefore - 1);
+  await expect(buttons).toHaveCount(unreadBefore - 1);
 
   console.log('acknowledged a single unread notification');
 });
