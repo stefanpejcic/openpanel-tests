@@ -84,3 +84,29 @@ test('logging on a job can be turned off and back on', async ({ page }) => {
     await set(was);
   }
 });
+
+test('the schedule is shown in words and a wrong value is marked', async ({ page }) => {
+  await page.goto('/server/crons');
+  const row = page.locator('#crons_table tbody tr[id]').first();
+  test.skip(await row.count() === 0, 'no cron jobs on this server');
+  const text = row.locator('[data-cron-text]');
+  const values = ['15', '6', '*', '*', '1-5'];
+  for (const [i, v] of values.entries()) await row.locator(`[data-cron="${i}"]`).fill(v);
+  await row.locator('[data-cron="4"]').blur();
+  await expect(text).toHaveText('Monday to Friday at 06:15');
+  // a date that doesn't exist is how a job is turned off
+  await row.locator('[data-cron="2"]').fill('31');
+  await row.locator('[data-cron="3"]').fill('2');
+  await row.locator('[data-cron="4"]').fill('*');
+  await row.locator('[data-cron="4"]').blur();
+  await expect(text).toHaveText('Disabled, there is no such date');
+  await row.locator('[data-cron="1"]').fill('25');
+  await expect(text).toHaveText('Hour must be 0-23, * or */5');
+  await expect(row.locator('[data-cron="1"]')).toHaveAttribute('aria-invalid', 'true');
+});
+
+test('every job from the default crontab says what it does', async ({ page }) => {
+  await page.goto('/server/crons');
+  const rows = page.locator('#crons_table tbody tr[id]', { has: page.locator('input[name$="_command"][value^="opencli "]') });
+  for (const row of await rows.all()) await expect(row.getByRole('link', { name: 'Learn more' }), (await row.textContent())!.trim()).toBeVisible();
+});

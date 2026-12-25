@@ -17,9 +17,8 @@ test('terminal page loads for an admin user with expected UI elements', async ({
 
   await expect(page).toHaveURL(/terminal/);
   await expect(page.locator('#shell')).toBeVisible();
-  await expect(page.locator('#term-status')).toBeVisible();
-  await expect(page.locator('#status-dot')).toBeVisible();
-  await expect(page.locator('#status-text')).toBeVisible();
+  // the status shows once there is a connection
+  await expect(page.locator('#term-status')).toBeHidden();
   await expect(page.locator('#terminal')).toBeVisible();
 
   console.log('terminal page loaded with shell selector and status scaffold');
@@ -83,5 +82,11 @@ test('correct password opens the terminal', async ({ page }) => {
   // the overlay goes away and the websocket connects
   await expect(page.locator('#term-auth')).toBeHidden();
   await expect(page.locator('#status-text')).toHaveText('Connected', { timeout: 15000 });
+  await expect(page.locator('#term-status')).toBeVisible();
+  // fills everything under the header, down to the bottom of the window
+  const box = (await page.locator('#terminal').boundingBox())!, head = (await page.locator('.op-page-header').boundingBox())!, view = page.viewportSize()!;
+  expect(Math.round(box.y)).toBe(Math.round(head.y + head.height));
+  expect(Math.round(box.x + box.width)).toBe(view.width);
+  expect(Math.round(box.y + box.height)).toBe(view.height);
   console.log('terminal opened after the correct password');
 });
