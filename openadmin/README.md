@@ -19,6 +19,11 @@ Playwright end-to-end tests for the OpenAdmin (admin) panel.
    SLAVE_USERNAME=
    SLAVE_PASSWORD=
    ```
+4. Optional, for a server that can't have more accounts (Community): two existing accounts for
+   `websites_wp_update.spec.ts`. It adds its own domain and WordPress sites to them and removes them after.
+   ```
+   WP_UPDATE_USERS=user1,user2
+   ```
 
 ## Run manually
 
