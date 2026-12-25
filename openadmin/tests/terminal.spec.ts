@@ -52,6 +52,9 @@ test('web terminal asks for the password before connecting', async ({ page }) =>
   // the password overlay is shown and the session is not connected yet
   await expect(page.locator('#term-auth')).toBeVisible();
   await expect(page.locator('#term-auth-pw')).toBeVisible();
+  // ready to type, the search in the menu doesn't take the focus
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('#term-auth-pw')).toBeFocused();
   await expect(page.locator('#status-text')).not.toHaveText('Connected');
   console.log('terminal gated behind the password prompt');
 });
@@ -61,7 +64,7 @@ test('wrong password is rejected and keeps the terminal closed', async ({ page }
   test.skip(response?.status() === 403, 'Terminal disabled or current user lacks access');
 
   await page.locator('#term-auth-pw').fill('definitely-not-the-password');
-  await page.getByRole('button', { name: 'Open terminal' }).click();
+  await page.locator('#term-auth-pw').press('Enter');
 
   await expect(page.locator('#term-auth-err')).toBeVisible();
   await expect(page.locator('#term-auth')).toBeVisible();
@@ -77,7 +80,7 @@ test('correct password opens the terminal', async ({ page }) => {
   test.skip(response?.status() === 403, 'Terminal disabled or current user lacks access');
 
   await page.locator('#term-auth-pw').fill(password!);
-  await page.getByRole('button', { name: 'Open terminal' }).click();
+  await page.locator('#term-auth-pw').press('Enter');
 
   // the overlay goes away and the websocket connects
   await expect(page.locator('#term-auth')).toBeHidden();
