@@ -90,3 +90,16 @@ test('correct password opens the terminal', async ({ page }) => {
   expect(Math.round(box.y + box.height)).toBe(view.height);
   console.log('terminal opened after the correct password');
 });
+
+// the card with load, CPU, RAM and disk opened behind the password form
+test('the resource card in the header opens over the terminal', async ({ page }) => {
+  const response = await page.goto('/terminal');
+  test.skip(response?.status() === 403, 'Terminal disabled or current user lacks access');
+  await expect(page.locator('#term-auth')).toBeVisible();
+  await page.locator('[data-usage-link="cpu"]').hover();
+  const card = page.locator('[data-usage-shell]');
+  await expect(card).toBeVisible();
+  // a click goes only to what is on top
+  await card.getByRole('link', { name: 'History' }).click();
+  await expect(page).toHaveURL(/resource-usage\/history/);
+});
