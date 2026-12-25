@@ -86,11 +86,12 @@ test('correct password opens the terminal', async ({ page }) => {
   await expect(page.locator('#term-auth')).toBeHidden();
   await expect(page.locator('#status-text')).toHaveText('Connected', { timeout: 15000 });
   await expect(page.locator('#term-status')).toBeVisible();
-  // fills everything under the header, down to the bottom of the window
+  // starts right under the header, with the same frame on the sides and the bottom
   const box = (await page.locator('#terminal').boundingBox())!, head = (await page.locator('.op-page-header').boundingBox())!, view = page.viewportSize()!;
   expect(Math.round(box.y)).toBe(Math.round(head.y + head.height));
-  expect(Math.round(box.x + box.width)).toBe(view.width);
-  expect(Math.round(box.y + box.height)).toBe(view.height);
+  expect(Math.round(box.x - head.x)).toBe(33);
+  expect(Math.round(view.width - box.x - box.width)).toBe(33);
+  expect(Math.round(view.height - box.y - box.height)).toBe(33);
   console.log('terminal opened after the correct password');
 });
 
