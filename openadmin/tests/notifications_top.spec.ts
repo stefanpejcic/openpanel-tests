@@ -166,3 +166,20 @@ test('delete all button requires a second confirm click (not confirmed)', async 
 
   console.log('delete all shows confirm-to-proceed state (not confirmed)');
 });
+
+test('clicking and selecting text in a row does not stop the acknowledge on hover', async ({ page }) => {
+  await page.goto('/notifications');
+  const row = page.locator('tr[data-ack]').first();
+  test.skip((await row.count()) === 0, 'No unread notifications to acknowledge');
+  // nothing is really acknowledged, only the request counts
+  const posts: string[] = [];
+  await page.route('**/notifications/mark_as_read/*', route => { posts.push(route.request().url()); return route.fulfill({ json: { ok: true } }); });
+  const box = (await row.boundingBox())!;
+  await page.mouse.move(box.x + 300, box.y + 20);
+  await page.mouse.move(box.x + 302, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 420, box.y + 22, { steps: 5 });
+  await page.mouse.up();
+  await page.mouse.click(box.x + 320, box.y + 20);
+  await expect.poll(() => posts.length, { timeout: 6000 }).toBe(1);
+});
