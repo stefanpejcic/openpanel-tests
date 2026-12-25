@@ -55,7 +55,7 @@ test('view toggle switches between line and grid views', async ({ page }) => {
   await expect(page).toHaveURL(/view=grid/);
   await expect(page.locator('#view-line')).toBeHidden();
 
-  await page.locator('a[title="Line chart"]').click();
+  await page.locator('a[title="Lines"]').click();
   await expect(page).toHaveURL(/view=line/);
   await expect(page.locator('#view-line')).toBeVisible();
 
@@ -92,4 +92,19 @@ test('dragging over a history chart zooms all of them', async ({ page }) => {
   await page.getByRole('button', { name: 'Reset zoom' }).click();
   await expect(page.locator('#usage-zoom')).toBeHidden();
   expect(await first()).toEqual(before);
+});
+
+test('history charts have three styles, remembered in the browser', async ({ page }) => {
+  await page.goto('/server/resource-usage/history');
+  const types = () => page.evaluate(() => Object.values((window as any).Chart.instances).map((c: any) => c.config.type + (c.data.datasets[0].fill ? '+fill' : '')));
+  await expect.poll(async () => (await types()).length).toBe(6);
+  await page.getByRole('button', { name: 'Bars' }).click();
+  expect(new Set(await types())).toEqual(new Set(['bar']));
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Bars' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => [...new Set(await types())]).toEqual(['bar']);
+  await page.getByRole('button', { name: 'Lines' }).click();
+  expect(new Set(await types())).toEqual(new Set(['line']));
+  await page.getByRole('button', { name: 'Area' }).click();
+  expect(await types()).toContain('line+fill');
 });
