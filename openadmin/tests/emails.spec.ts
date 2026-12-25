@@ -524,6 +524,9 @@ test('email deliverability checks spf, dkim and dmarc of every domain', async ({
   const bad = body.domains.filter((d: any) => !d.ok).length;
   await expect(page.getByText(/domains? needs?|all set|of \d+/i).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('#deliverability_table tbody tr', { hasText: body.domains[0].domain }).first()).toBeVisible();
+  // a wrong PTR is a line at the top of the page, not a toast
+  await expect(page.locator('main [role="alert"]', { hasText: 'Reverse DNS (PTR)' })).toHaveCount((body.ptr || []).length);
+  await expect(page.locator('#toast-container')).not.toContainText('PTR');
   console.log(`deliverability: ${bad} of ${body.domains.length} domains need DNS changes`);
 
   // search hides the rest
