@@ -1,0 +1,129 @@
+name: User panel on a runner
+
+# Installs OpenPanel on the GitHub runner itself, with opencli, openadmin and the panel built from the chosen branch, and runs
+# the user panel suite on it. Needs no test server, so runs don't wait for each other.
+# A branch that a repository doesn't have is replaced with main.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch of opencli, openadmin and OpenPanel to test"
+        type: string
+        default: main
+      specs:
+        description: "Only these specs, e.g. filemanager dns (empty = all)"
+        type: string
+        default: ""
+  # while it's being made
+  push:
+    branches: [move-checks]
+    paths: ["ci/**", ".github/workflows/user-panel-local.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: user-panel-local-${{ inputs.ref || github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  REF: ${{ inputs.ref || github.ref_name }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the sources
+        run: |
+          for repo in opencli openadmin OpenPanel; do
+            branch=$REF
+            git ls-remote --exit-code --heads "https://github.com/stefanpejcic/$repo" "refs/heads/$branch" >/dev/null || { branch=main; echo "::notice::$repo has no $REF, using main"; }
+            git clone -q --depth 1 --branch "$branch" "https://github.com/stefanpejcic/$repo" "$repo"
+            echo "$repo $branch $(git -C "$repo" rev-parse --short HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          check-latest: true
+          cache-dependency-path: "*/go.sum"
+      - name: Build
+        env:
+          CGO_ENABLED: 0
+        run: |
+          mkdir out
+          (cd opencli && go build -buildvcs=false -trimpath -ldflags="-s -w" -o ../out/opencli ./cmd/opencli)
+          (cd openadmin && go build -buildvcs=false -trimpath -ldflags="-s -w" -o ../out/openadmin ./cmd/openadmin)
+          (cd OpenPanel/openpanel && go build -buildvcs=false -trimpath -ldflags="-s -w" -o ../../out/openpanel ./cmd/openpanel)
+          tar -czf out/src.tar.gz OpenPanel/PODMAN_INSTALL.sh OpenPanel/UPDATES OpenPanel/openpanel/Dockerfile
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build
+          path: out
+          retention-days: 3
+
+  test:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
+          path: build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Playwright
+        run: |
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund @playwright/test dotenv basic-ftp otplib jsqr pngjs
+          npx playwright install --with-deps chromium
+      - name: Install OpenPanel
+        env:
+          LICENSE_KEY: ${{ secrets.OPENPANEL_LICENSE_KEY }}
+        run: |
+          tar -xzf build/src.tar.gz -C build
+          chmod +x build/opencli build/openadmin build/openpanel
+          sudo env GITHUB_ACTIONS=true LICENSE_KEY="$LICENSE_KEY" BUILD="$PWD/build" SRC="$PWD/build/OpenPanel" bash ci/install-panel.sh
+      - name: Accounts and domains
+        run: |
+          password="Pw$(openssl rand -hex 10)"; echo "::add-mask::$password"
+          domains=$(sed -n '/export const SUITE_DOMAINS = \[/,/\];/p' openpanel/helpers.ts | grep -oE "[a-z0-9.-]+\.tests\.openpanel\.org" | tr '\n' ' ')
+          serial=$(grep -oP "export const SERIAL_DOMAIN = '\K[^']+" openpanel/helpers.ts || true)
+          sudo env HOME=/root PANEL_USERNAME=testinguser PANEL_PASSWORD="$password" SUITE_DOMAINS="$domains" SERIAL_DOMAIN="$serial" bash openpanel/e2e-baseline.sh 2>&1 | tee "$RUNNER_TEMP/baseline.out"
+          {
+            echo "BASE_URL=https://panel.tests.openpanel.org:2083"
+            echo "PANEL_USERNAME=testinguser"
+            echo "PANEL_PASSWORD=$password"
+            grep -E '^(BACKUP_SSH_[A-Z]+|E2E_CPUS|SERIAL_USERNAME)=' "$RUNNER_TEMP/baseline.out"
+          } > openpanel/.env
+      - name: Run the suite
+        env:
+          PW_GLOBAL_TIMEOUT: "7200000"
+          SPECS: ${{ inputs.specs }}
+        run: |
+          if [ -n "$SPECS" ]; then
+            read -ra specs <<< "$SPECS"
+            mkdir -p logs
+            PLAYWRIGHT_JSON_OUTPUT_NAME=logs/openpanel-latest.json npx playwright test -c openpanel/playwright.config.ts --project=tests --project=installers "${specs[@]}" --reporter=list,json
+          else
+            ./openpanel/run-tests.sh
+          fi
+      - name: Report
+        if: always()
+        run: |
+          node ci/report.js logs/openpanel-latest.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: State of the server
+        if: failure()
+        run: |
+          sudo podman ps -a; df -h /; free -m; uptime
+          sudo journalctl -u admin -u openpanel-broker --no-pager -n 60
+          sudo podman logs --tail 80 openpanel; sudo podman logs --tail 40 caddy
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: logs
+          if-no-files-found: ignore

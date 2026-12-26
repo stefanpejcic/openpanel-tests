@@ -1,0 +1,82 @@
+#!/bin/bash
+################################################################################
+# Turns a clean GitHub runner (or another throwaway Ubuntu server) into an OpenPanel server for the user panel suite:
+#  1. removes what the runner image has preinstalled and OpenPanel doesn't allow (Docker, web servers)
+#  2. installs the released version with PODMAN_INSTALL.sh
+#  3. puts opencli, openadmin and the panel built from the tested branch over it and runs UPDATES/<newer version>/UPDATE.sh
+#  4. sets it up for the suite: *.tests.openpanel.org answers from this machine, with certificates from Caddy's own CA
+#
+# Never run it on a server that's in use. It changes nothing outside this machine: no public DNS, no other server.
+#
+#   BUILD=<dir with opencli, openadmin, openpanel> SRC=<checkout of OpenPanel> bash ci/install-panel.sh
+#   LICENSE_KEY=<key>   optional, without it email, FTP and other Enterprise features can't be tested
+################################################################################
+set -uo pipefail
+[ "${GITHUB_ACTIONS:-}" = true ] || [ "${THROWAWAY_SERVER:-}" = yes ] || { echo "only for a GitHub runner, or set THROWAWAY_SERVER=yes"; exit 1; }
+[ "$(id -u)" = 0 ] || { echo "run as root"; exit 1; }
+
+HOST=panel.tests.openpanel.org
+ADMIN=e2eadmin
+ADMIN_PASSWORD=$(tr -dc A-Za-z0-9 </dev/urandom | head -c 20)
+# answers for the suite's domains, not the server's own address: the containers have that one themselves
+LOCAL_IP=192.168.254.53
+export HOME=/root COLUMNS=100 DEBIAN_FRONTEND=noninteractive
+step() { [ -n "${open:-}" ] && echo "::endgroup::"; open=1; echo "::group::$(date +%T) $*"; }
+die() { echo "::endgroup::"; echo "::error title=Panel install::$*"; exit 1; }
+
+step "Remove Docker and web servers"
+systemctl stop docker docker.socket containerd nginx apache2 mysql postgresql 2>/dev/null
+apt-get -qq purge -y 'docker*' 'moby*' containerd 'nginx*' 'apache2*' 'mysql-server*' 'postgresql*' >/dev/null 2>&1
+rm -rf /usr/lib/nginx /var/lib/docker /var/lib/mysql /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+df -h / ; free -g | head -2; nproc
+
+step "Install OpenPanel"
+cd /root || exit 1
+bash "$SRC/PODMAN_INSTALL.sh" --domain="$HOST" --selfsigned --skip-firewall --username="$ADMIN" --password="$ADMIN_PASSWORD" </dev/null
+[ -x /usr/local/bin/opencli ] && opencli admin list | grep -q "$ADMIN" || { tail -50 /root/openpanel_install.log; die "the installer didn't finish"; }
+grep TIMING /root/openpanel_install.log
+
+step "Put this branch over it"
+version=$(grep -oP '^VERSION="?\K[^"]+' /root/.env)
+image=docker.io/openpanel/openpanel:$version
+install -m 755 "$BUILD/opencli" /usr/local/opencli/opencli.new && mv -f /usr/local/opencli/opencli.new /usr/local/opencli/opencli
+install -m 755 "$BUILD/openadmin" /usr/local/admin/openadmin-amd64.new && mv -f /usr/local/admin/openadmin-amd64.new /usr/local/admin/openadmin-amd64
+mkdir -p "$SRC/openpanel/encoded-amd64" && install -m 755 "$BUILD/openpanel" "$SRC/openpanel/encoded-amd64/openpanel"
+podman build -q --build-arg TARGETARCH=amd64 -t "$image" "$SRC/openpanel" || die "the panel image couldn't be built"
+systemctl restart openpanel-broker admin
+for dir in $(ls "$SRC/UPDATES" | sort -V); do
+    [ "$(printf '%s\n%s\n' "$version" "$dir" | sort -V | tail -1)" != "$version" ] || continue
+    echo "running UPDATES/$dir/UPDATE.sh"
+    bash "$SRC/UPDATES/$dir/UPDATE.sh" </dev/null || echo "::warning::UPDATES/$dir/UPDATE.sh ended with $?"
+done
+
+step "Local DNS and certificates"
+ip link add e2e type dummy && ip addr add "$LOCAL_IP/32" dev e2e && ip link set e2e up
+apt-get -qq install -y dnsmasq-base >/dev/null 2>&1 || die "dnsmasq couldn't be installed"
+upstream=$(awk '/^nameserver/ && $2 !~ /^127\./ {print $2; exit}' /etc/resolv.conf)
+dnsmasq --no-resolv --no-hosts --bind-interfaces --except-interface=lo --listen-address="$LOCAL_IP" --server="${upstream:-8.8.8.8}" --server=1.1.1.1 --address="/tests.openpanel.org/$LOCAL_IP"
+rm -f /etc/resolv.conf; echo "nameserver $LOCAL_IP" > /etc/resolv.conf
+[ "$(getent hosts any.tests.openpanel.org | awk '{print $1}')" = "$LOCAL_IP" ] && getent hosts github.com >/dev/null || die "the local DNS doesn't answer"
+sed -i '0,/^{/s//{\n    local_certs\n    skip_install_trust/' /etc/openpanel/caddy/Caddyfile
+
+step "Settings and services for the suite"
+[ -n "${LICENSE_KEY:-}" ] && { opencli license "$LICENSE_KEY" 2>&1 | sed "s/$LICENSE_KEY/***/g"; } || echo "::warning title=No license::OPENPANEL_LICENSE_KEY isn't set, tests of Enterprise features fail"
+opencli config update login_ratelimit 100
+opencli config update password_reset yes
+opencli config update api on
+opencli config update ns1 ns1.openpanel.org
+opencli config update ns2 ns2.openpanel.org
+opencli domains-ratelimit default 0 0
+opencli plan-edit id=2 name="Developer plus" description="A professional plan" emails=500 max_email_quota=2G ftp=100 domains=40 websites=40 disk=50 inodes=1000000 databases=40 cpu=4 ram=6 bandwidth=500 max_hourly_email=6000
+[ -n "${LICENSE_KEY:-}" ] && timeout 900 opencli email-server install </dev/null | tail -5
+cd /root && podman-compose up -d openpanel caddy bind9 openadmin_ftp phpmyadmin clamav 2>&1 | tail -5
+# the baseline sets the shipped settings only on a server it's told is for tests
+mkdir -p /root/.e2e-box.lock
+
+step "Check the panel"
+for _ in $(seq 1 60); do curl -ksf -o /dev/null --max-time 3 "https://$HOST:2083/login" && break; sleep 3; done
+podman ps -a --format '{{.Names}} {{.Status}}'
+curl -ks -o /dev/null -w 'panel %{http_code}\n' "https://$HOST:2083/login"
+curl -ks -o /dev/null -w 'admin %{http_code}\n' "https://$HOST:2087/login"
+curl -ksf -o /dev/null "https://$HOST:2083/login" || { podman logs --tail 40 openpanel; die "the panel doesn't answer on $HOST:2083"; }
+echo "::endgroup::"
