@@ -80,6 +80,16 @@ done
 check "nothing in them was run" [ ! -e "$CANARY" ]
 check "and no account was made" [ "$(q "SELECT COUNT(*) FROM users")" = "$USERS" ]
 
+echo "Names that lead to other files"
+check "a domain with .. is refused" bash -c "! opencli domains-hsts '../$DB' enable </dev/null >/dev/null 2>&1"
+check "a username with .. is refused" bash -c "opencli files-fix_permissions '../$B' </dev/null 2>&1 | grep -q 'not a valid username'"
+check "so is a folder in place of a username" bash -c "opencli websites-scan . </dev/null 2>&1 | grep -q 'not a valid username'"
+CONF=/etc/openpanel/openpanel/conf/openpanel.config
+before=$(md5sum < "$CONF")
+check "a setting with a line break is refused" bash -c "! opencli config update password_strength \$'50\nnames_test=1' </dev/null >/dev/null 2>&1"
+check "a setting name that is a pattern is refused" bash -c "! opencli config update '.*' x </dev/null >/dev/null 2>&1"
+check "and the settings stay the same" [ "$(md5sum < "$CONF")" = "$before" ]
+
 echo "Blocked IPs"
 DENY=/etc/openpanel/caddy/deny/$A.ips
 oc user-block_ip "$A" --list='192.0.2.10 2001:db8::/64' >/dev/null

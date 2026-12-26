@@ -62,6 +62,38 @@ test('read-only token cannot create or revoke tokens', async ({ page, playwright
   console.log('read-only MCP token was refused on token create, revoke and tools/call');
 });
 
+test('a token request with a value that cannot be read makes no token', async ({ page, playwright, baseURL }) => {
+  const name = `pw-mcp-bad-${RUN}`;
+  await page.goto('/account/mcp');
+  const cookies = await page.context().cookies();
+  const csrf = (await page.locator('meta[name="csrf-token"]').getAttribute('content')) || '';
+  const api = await playwright.request.newContext({
+    baseURL, ignoreHTTPSErrors: true, storageState: { cookies, origins: [] },
+    extraHTTPHeaders: { 'X-CSRFToken': csrf, Referer: `${baseURL}/account/mcp` },
+  });
+  // both used to become a full token that never expires
+  for (const data of [{ name, read_only: true, expires_in_days: '30' }, { name, read_only: 'yes', expires_in_days: 30 }, { name, expires_in_days: -1 }]) {
+    const res = await api.post('/api/account/mcp', { data });
+    expect(res.status()).toBeGreaterThanOrEqual(400);
+    expect(await res.text()).not.toContain('op_mcp_');
+  }
+  await api.dispose();
+  await page.goto('/account/mcp');
+  await expect(tokenRow(page, name)).toHaveCount(0);
+});
+
+test('read-only token cannot run the WordPress scan, it adds sites', async ({ page, playwright, baseURL }) => {
+  const name = `pw-mcp-ro3-${RUN}`;
+  await createToken(page, name, true);
+  const raw = (await page.locator('#new-token-value').textContent())!.trim();
+  const api = await playwright.request.newContext({
+    baseURL, ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] },
+    extraHTTPHeaders: { Authorization: `Bearer ${raw}` },
+  });
+  expect((await api.get('/api/wordpress/scan')).status()).toBe(403);
+  await api.dispose();
+});
+
 test('bulk revoke tokens', async ({ page }) => {
   const names = [`pw-mcp-a-${RUN}`, `pw-mcp-b-${RUN}`];
   for (const name of names) await createToken(page, name);
@@ -76,7 +108,7 @@ test('bulk revoke tokens', async ({ page }) => {
   for (const name of names) await expect(tokenRow(page, name)).toHaveCount(0);
 
   // the read-only tokens from the tests above go too
-  for (const n of [`pw-mcp-ro-${RUN}`, `pw-mcp-ro2-${RUN}`]) {
+  for (const n of [`pw-mcp-ro-${RUN}`, `pw-mcp-ro2-${RUN}`, `pw-mcp-ro3-${RUN}`]) {
     const leftover = tokenRow(page, n).locator('input.bulk-select-box');
     if (await leftover.count()) {
       await bulkSelectAllAndClear(page);
