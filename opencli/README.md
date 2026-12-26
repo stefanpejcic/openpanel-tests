@@ -67,4 +67,5 @@ Run on openpanel test server, not on playwright server. Imports a cPanel backup 
 bash opencli/cpanel_import.sh
 IMPORT_BRANCH=move-checks bash opencli/cpanel_import.sh     # the import script from another branch
 bash opencli/cyberpanel_import.sh     # the same for a CyberPanel backup
+bash opencli/directadmin_import.sh    # and for a DirectAdmin backup
 ```
