@@ -150,6 +150,10 @@ Z=/etc/bind/zones/$DB.zone
 if [ -f "$Z" ] && podman exec openpanel_dns true 2>/dev/null; then
     oc domains-dnssec "$DB" >/dev/null 2>&1
     check "the zone is signed" test -s "$Z.signed"
+    DS=$(oc domains-dnssec "$DB" --check 2>/dev/null)
+    check "it has one DS record, algorithm 13" [ "$(grep -c ' 13 2 ' <<<"$DS")/$(grep -c ' DS ' <<<"$DS")" = 1/1 ]
+    oc domains-dnssec "$DB" >/dev/null 2>&1
+    check "enabling it again keeps the keys" [ "$(oc domains-dnssec "$DB" --check 2>/dev/null)" = "$DS" ]
     sleep 1; echo "names-test 3600 IN A 192.0.2.55" >> "$Z"
     oc domains-dns reload "$DB" >/dev/null 2>&1
     check "a change is in the signed zone after a reload" grep -q '192.0.2.55' "$Z.signed"
