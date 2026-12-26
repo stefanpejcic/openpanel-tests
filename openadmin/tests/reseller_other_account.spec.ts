@@ -19,7 +19,7 @@ async function asAdmin(page: Page, form: Record<string, string>) {
   return page.request.post('/resellers', { form: { csrf_token: token, ...form }, headers: { Referer: page.url() } });
 }
 
-const token = (html: string) => (html.match(/name="csrf_token"[^>]*value="([^"]+)"/)?.[1] || '').replace(/&#43;/g, '+');
+const token = (html: string) => (html.match(/name="csrf[_-]token"[^>]*(?:value|content)="([^"]+)"/)?.[1] || '').replace(/&#43;/g, '+');
 
 async function login(password: string): Promise<APIRequestContext> {
   const ctx = await pwRequest.newContext({ baseURL: process.env.BASE_URL, ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
@@ -45,6 +45,7 @@ test('a reseller without accounts logs in', async ({ page }) => {
   test.skip(users.status() !== 200, 'the reseller could not be made, resellers need Enterprise');
   created = true;
   csrf = token(await users.text());
+  expect(csrf, 'the page has a token').not.toBe('');
   const list = await (await page.request.get('/domains?output=json')).text();
   domain = list.match(/[a-z0-9-]+\.tests\.openpanel\.org/)?.[0] || '';
 });
@@ -66,7 +67,7 @@ test('an account of someone else can\'t be opened', async () => {
 test('and can\'t be changed', async ({ page }) => {
   test.skip(!created, 'no reseller');
   const before = await (await page.request.get(`/get_user_notes/${PANEL_USER}`)).text();
-  const headers = { Referer: `${process.env.BASE_URL}/users`, 'X-CSRF-Token': csrf };
+  const headers = { Referer: `${process.env.BASE_URL}/users`, 'X-CSRFToken': csrf };
   for (const [path, form] of [
     [`/user/edit/${PANEL_USER}`, { email: 'taken@example.com' }],
     [`/user/permissions/${PANEL_USER}`, { dns: 'on' }],
@@ -77,6 +78,7 @@ test('and can\'t be changed', async ({ page }) => {
   ] as [string, Record<string, string>][]) {
     const res = await session.post(path, { form: { csrf_token: csrf, ...form }, headers, maxRedirects: 0 });
     expect(res.status(), path).toBeGreaterThanOrEqual(400);
+    expect(await res.text(), path).not.toContain('CSRF');
   }
   expect(await (await page.request.get(`/get_user_notes/${PANEL_USER}`)).text()).toBe(before);
 });
@@ -87,6 +89,24 @@ test('nor are its domains, mailboxes and FTP accounts listed', async () => {
     const text = await (await session.get(path)).text();
     expect(text.includes(`/users/${PANEL_USER}"`), path).toBe(false);
     if (domain) expect(text.includes(domain), path).toBe(false);
+  }
+});
+
+test('a new account with values made to change the command is refused', async () => {
+  test.skip(!created, 'no reseller');
+  const good = { admin_username: 'pwnever', admin_password: 'Pw-Never-2026', admin_email: 'pw@example.com', plan_name: 'pw-no-such-plan' };
+  for (const bad of [
+    { admin_username: "\\' or 1=1) from users; -- " }, { admin_username: '--server=192.0.2.1' }, { admin_password: '--server=192.0.2.1' }, { admin_password: 'a\nb' },
+    { admin_email: "x\\', 1, 'root'); -- " }, { admin_email: '--reseller=other' }, { admin_email: 'a@example.com\nb' }, { plan_name: '--debug' },
+  ]) {
+    const res = await session.post('/user/new', { multipart: { csrf_token: csrf, ...good, ...bad }, headers: { Referer: `${process.env.BASE_URL}/user/new`, 'X-CSRFToken': csrf } });
+    expect(await res.text(), JSON.stringify(bad)).toMatch(/^Error: (Username must|Invalid (email|password|plan))/);
+  }
+});
+
+test('a container name can\'t be a podman option', async ({ page }) => {
+  for (const name of ['--out=pw-inspect', '-l', 'a b']) {
+    expect((await page.request.get(`/containers/${PANEL_USER}/inspect/${encodeURIComponent(name)}`)).status(), name).toBe(400);
   }
 });
 

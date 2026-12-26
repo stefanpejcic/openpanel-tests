@@ -8,6 +8,7 @@
 #  - a renamed account kept its old limits, a suspended one could log in with a token
 #  - a link in an account's home led root to files of others
 #  - a list of blocked IPs without a valid address blocked everyone
+#  - the username and email of a new account could change the query and run commands
 #  - DNSSEC signatures ran out, email in the queue of a suspended account still went out
 #
 # Run as root ON the OpenPanel server, not on the playwright server:
@@ -64,6 +65,20 @@ if podman exec openadmin_mailserver true 2>/dev/null; then
 fi
 ACC=/usr/local/mail/openmail/docker-data/dms/config/postfix-accounts.cf
 hash_of() { grep "^$1|" "$ACC" | cut -d'|' -f2; }
+
+echo "Values of a new account"
+USERS=$(q "SELECT COUNT(*) FROM users")
+rm -f "$CANARY"
+for v in "\\' or 1=1) from users;"$'\n'"system touch $CANARY"$'\n'"-- " '--reseller=other' "x'y" 'a b'; do
+    OUT=$(oc user-add "$v" "$PASSW" "pw@example.net" "$PLAN" 2>&1)
+    check "username ${v:0:12}... is refused" grep -q 'Username must' <<<"$OUT"
+done
+for v in "x\\', 1, 'x'); -- " '--send-email' 'a b@example.net' $'a@example.net\nb'; do
+    OUT=$(oc user-add "pwx$R" "$PASSW" "$v" "$PLAN" 2>&1)
+    check "email ${v:0:12}... is refused" grep -q 'Invalid email' <<<"$OUT"
+done
+check "nothing in them was run" [ ! -e "$CANARY" ]
+check "and no account was made" [ "$(q "SELECT COUNT(*) FROM users")" = "$USERS" ]
 
 echo "Blocked IPs"
 DENY=/etc/openpanel/caddy/deny/$A.ips
