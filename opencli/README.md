@@ -39,3 +39,13 @@ bash opencli/account_isolation.sh                       # testinguser and testin
 USER_A=someuser USER_B=otheruser bash opencli/account_isolation.sh
 ```
 It adds a few `isolation-test-*.com` domains, breaks Caddy's configuration for a moment without reloading it, and removes everything at the end. The user panel CI runs it after the suite.
+
+---
+
+## Names, renames and suspending
+Run on openpanel test server, not on playwright server. Makes two accounts with similar domains (`.co` and `.com`) and checks that commands for one still work after a rename or a suspension and never touch the other: limits, mailboxes, blocked IPs, links planted in the home, email in the queue, DNSSEC and domains added and deleted at the same time:
+```
+bash opencli/account_names.sh
+TEST_PLAN='Standard plan' bash opencli/account_names.sh
+```
+The accounts get a random name and are deleted at the end, no other account is changed.

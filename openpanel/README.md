@@ -57,6 +57,11 @@ cd /root/playwright-test && npx playwright test -c openpanel/playwright.config.t
   `--project=tests-classic`. Run one menu style at a time, both use the same
   account and domains.
 
+- `api_other_account.spec.ts` sends the domain, mailbox and paths of the second account
+  (`SERIAL_USERNAME`) to every endpoint the panel registers, and is skipped without one. It needs a
+  domain on that account. `api_validation.spec.ts` sends input that has to be refused: DNS records
+  that would break a zone, line breaks, quotes and wrong JSON types.
+
 ## Automated daily runs (cron)
 
 `run-tests.sh` runs the suite headlessly (`WORKERS`, default `E2E_CPUS`, the cores `prepare.sh` and the baseline print for `.env`, else 4; installers get about 0.6 of that), writes a
