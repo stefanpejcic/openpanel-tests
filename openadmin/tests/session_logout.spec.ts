@@ -17,7 +17,7 @@ async function asAdmin(page: Page, form: Record<string, string>) {
 }
 
 const context = (storageState?: Awaited<ReturnType<APIRequestContext['storageState']>>) =>
-  pwRequest.newContext({ baseURL: process.env.BASE_URL, ignoreHTTPSErrors: true, storageState });
+  pwRequest.newContext({ baseURL: process.env.BASE_URL, ignoreHTTPSErrors: true, storageState: storageState || { cookies: [], origins: [] } });
 
 async function login(password: string): Promise<APIRequestContext> {
   const ctx = await context();
