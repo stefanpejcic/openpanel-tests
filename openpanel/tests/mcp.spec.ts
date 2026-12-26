@@ -66,15 +66,15 @@ test('a token request with a value that cannot be read makes no token', async ({
   const name = `pw-mcp-bad-${RUN}`;
   await page.goto('/account/mcp');
   const cookies = await page.context().cookies();
-  const csrf = (await page.locator('meta[name="csrf-token"]').getAttribute('content')) || '';
+  const csrf = (await page.locator('input[name="csrf_token"]').first().getAttribute('value')) || '';
   const api = await playwright.request.newContext({
     baseURL, ignoreHTTPSErrors: true, storageState: { cookies, origins: [] },
-    extraHTTPHeaders: { 'X-CSRFToken': csrf, Referer: `${baseURL}/account/mcp` },
+    extraHTTPHeaders: { 'X-CSRF-Token': csrf, Referer: `${baseURL}/account/mcp` },
   });
   // both used to become a full token that never expires
   for (const data of [{ name, read_only: true, expires_in_days: '30' }, { name, read_only: 'yes', expires_in_days: 30 }, { name, expires_in_days: -1 }]) {
     const res = await api.post('/api/account/mcp', { data });
-    expect(res.status()).toBeGreaterThanOrEqual(400);
+    expect(res.status()).toBe(400);
     expect(await res.text()).not.toContain('op_mcp_');
   }
   await api.dispose();

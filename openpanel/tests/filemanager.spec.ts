@@ -790,3 +790,25 @@ for (const { route, columnHeader, valueRegex } of explorerTests) {
     console.log(`${route} is functional`);
   });
 }
+
+test('a folder is not copied into itself, an archive does not replace another one', async ({ page }) => {
+  const dir = `pw-self-${suffix}`;
+  await page.goto('/files');
+  const csrf = (await page.locator('input[name="csrf_token"]').first().getAttribute('value')) || '';
+  const headers = { 'X-CSRF-Token': csrf, Referer: page.url() };
+  await page.request.post('/file-manager/new-directory', { headers, form: { foldername: dir, path_param: '' } });
+  try {
+    const copy = await page.request.post(`/file-manager/copy?item_name=${dir}&item_type=directory&path_param=&destination_path=${dir}/inner`, { headers });
+    expect(await copy.text()).toContain('into itself');
+
+    const archive = { archiveName: `${dir}/a`, extension: 'zip', pathParam: '', 'selectedFiles[]': dir };
+    await page.request.post('/file-manager/create-archive', { headers, form: archive });
+    const list = async () => (await page.request.get(`/files/${dir}`)).text();
+    expect(await list()).toContain('a.zip');
+    const again = await page.request.post('/file-manager/create-archive', { headers, form: archive });
+    expect(await again.text()).toContain('already exists');
+    expect(await list()).toContain('a.zip');
+  } finally {
+    await page.request.delete(`/file-manager/delete?filename=${dir}&item_type=directory&mode=permanent&path_param=`, { headers });
+  }
+});
