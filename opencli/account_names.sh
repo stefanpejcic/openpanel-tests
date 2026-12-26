@@ -81,6 +81,17 @@ done
 check "nothing in them was run" [ ! -e "$CANARY" ]
 check "and no account was made" [ "$(q "SELECT COUNT(*) FROM users")" = "$USERS" ]
 
+echo "Two commands for one account"
+L=/run/lock/opencli/accounts/$B; mkdir -p "${L%/*}"
+( flock 9; printf 'user-transfer %s' "$BASHPID" >&9; sleep 15 ) 9>"$L" & HOLD=$!; sleep 1
+check "suspending is refused during a transfer" bash -c "opencli user-suspend '$B' -y </dev/null 2>&1 | grep -q 'user-transfer is running'"
+check "so is a new domain" bash -c "opencli domains-add 'busy-$D.com' '$B' </dev/null 2>&1 | grep -q 'user-transfer is running'"
+check "the other account is not held up" bash -c "timeout 60 opencli user-change_plan '$A' '$PLAN' </dev/null 2>&1 | grep -qv 'is running'"
+pkill -P "$HOLD"; kill "$HOLD" 2>/dev/null; wait "$HOLD" 2>/dev/null
+( oc user-suspend "$B" -y; oc user-unsuspend "$B" ) >/dev/null 2>&1 & oc user-suspend "$B" -y >/dev/null 2>&1; wait; oc user-unsuspend "$B" >/dev/null 2>&1
+check "suspended and unsuspended at the same time, it is active at the end" [ "$(q "SELECT username FROM users WHERE server='$B'")" = "$B" ]
+check "and its domain is served" [ -f "/etc/openpanel/caddy/domains/$DB.conf" ]
+
 echo "New accounts of a reseller at once"
 if oc admin new "$RES" "$PASSW" --reseller 2>&1 | grep -q created; then
     oc admin update "$RES" --max_accounts=1 --allowed_plans="$(q "SELECT id FROM plans WHERE name='$PLAN'")" >/dev/null 2>&1
