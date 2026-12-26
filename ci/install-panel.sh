@@ -25,9 +25,9 @@ step() { [ -n "${open:-}" ] && echo "::endgroup::"; open=1; echo "::group::$(dat
 die() { echo "::endgroup::"; echo "::error title=Panel install::$*"; exit 1; }
 
 step "Remove Docker and web servers"
-systemctl stop docker docker.socket containerd nginx apache2 mysql postgresql 2>/dev/null
-apt-get -qq purge -y 'docker*' 'moby*' containerd 'nginx*' 'apache2*' 'mysql-server*' 'postgresql*' >/dev/null 2>&1
-rm -rf /usr/lib/nginx /var/lib/docker /var/lib/mysql /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+systemctl disable --now docker docker.socket containerd nginx apache2 mysql postgresql 2>/dev/null
+apt-get -qq purge -y 'docker*' 'moby*' containerd 'nginx*' 'apache2*'  >/dev/null 2>&1
+rm -rf /usr/lib/nginx /var/lib/docker
 df -h / ; free -g | head -2; nproc
 
 step "Install OpenPanel"
@@ -58,6 +58,8 @@ dnsmasq --no-resolv --no-hosts --bind-interfaces --except-interface=lo --listen-
 rm -f /etc/resolv.conf; echo "nameserver $LOCAL_IP" > /etc/resolv.conf
 [ "$(getent hosts any.tests.openpanel.org | awk '{print $1}')" = "$LOCAL_IP" ] && getent hosts github.com >/dev/null || die "the local DNS doesn't answer"
 sed -i '0,/^{/s//{\n    local_certs\n    skip_install_trust/' /etc/openpanel/caddy/Caddyfile
+# the file is mounted into the container by itself, a reload would still read the old one
+podman restart -t 2 caddy >/dev/null 2>&1
 
 step "Settings and services for the suite"
 [ -n "${LICENSE_KEY:-}" ] && { opencli license "$LICENSE_KEY" 2>&1 | sed "s/$LICENSE_KEY/***/g"; } || echo "::warning title=No license::OPENPANEL_LICENSE_KEY isn't set, tests of Enterprise features fail"
@@ -79,4 +81,27 @@ podman ps -a --format '{{.Names}} {{.Status}}'
 curl -ks -o /dev/null -w 'panel %{http_code}\n' "https://$HOST:2083/login"
 curl -ks -o /dev/null -w 'admin %{http_code}\n' "https://$HOST:2087/login"
 curl -ksf -o /dev/null "https://$HOST:2083/login" || { podman logs --tail 40 openpanel; die "the panel doesn't answer on $HOST:2083"; }
+
+# the suite needs both, better to stop here than after half an hour
+step "Check an account and a panel restart"
+opencli user-add pwci1 "Pw$(openssl rand -hex 8)" pwci1@example.com "Developer plus" </dev/null &
+add=$!; uid=
+for _ in $(seq 1 40); do
+    uid=$(id -u pwci1 2>/dev/null)
+    [ -n "$uid" ] && [ -S "/run/user/$uid/podman/podman.sock" ] && break; sleep 1
+done
+sleep 5
+if ! timeout 20 podman --url "unix:///run/user/$uid/podman/podman.sock" info >/dev/null 2>&1; then
+    systemctl status "user@$uid" --no-pager -l | head -40
+    journalctl "_UID=$uid" --no-pager -n 60
+    journalctl -k --no-pager -n 40 | grep -iE 'apparmor|denied|podman|crun' | tail -20
+    grep pwci1 /etc/subuid /etc/subgid /etc/passwd; ls -la "/run/user/$uid/podman" "/home/pwci1"
+    sysctl kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone 2>/dev/null
+    timeout 30 runuser -u pwci1 -- env HOME=/home/pwci1 XDG_RUNTIME_DIR="/run/user/$uid" podman info 2>&1 | tail -15
+fi
+wait $add; opencli user-list
+podman restart openpanel || { podman inspect openpanel --format '{{.Image}} {{.State.Status}} {{.GraphDriver}}' ; podman images | head; mount | grep -c overlay; podman start openpanel; }
+id pwci1 >/dev/null 2>&1 && opencli user-delete pwci1 -y </dev/null | tail -2 || die "an account can't be made here"
+for _ in $(seq 1 20); do curl -ksf -o /dev/null --max-time 3 "https://$HOST:2083/login" && break; sleep 3; done
+curl -ksf -o /dev/null "https://$HOST:2083/login" || die "the panel doesn't come back after a restart"
 echo "::endgroup::"
