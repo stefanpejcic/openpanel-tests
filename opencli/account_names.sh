@@ -19,7 +19,7 @@
 ################################################################################
 
 R=$(tr -dc a-z </dev/urandom | head -c 5)
-A="pwa$R"; B="pwb$R"; A2="pwc$R"
+A="pwa$R"; B="pwb$R"; A2="pwc$R"; RES="pwr$R"
 D="names-test-$R"
 DA="$D.co"; DB="$D.com"
 PASSW="Pw-$(tr -dc A-Za-z0-9 </dev/urandom | head -c 14)!7"
@@ -43,6 +43,7 @@ cleanup() {
     trap - EXIT INT TERM
     local u
     for u in "$A" "$A2" "$B"; do oc user-delete "$u" -y >/dev/null 2>&1; done
+    oc admin delete "$RES" --with-users >/dev/null 2>&1
     rm -f "$CANARY"
     echo
     echo "Passed: $PASS  Failed: $FAIL  Skipped: $SKIP"
@@ -79,6 +80,21 @@ for v in "x\\', 1, 'x'); -- " '--send-email' 'a b@example.net' $'a@example.net\n
 done
 check "nothing in them was run" [ ! -e "$CANARY" ]
 check "and no account was made" [ "$(q "SELECT COUNT(*) FROM users")" = "$USERS" ]
+
+echo "New accounts of a reseller at once"
+if oc admin new "$RES" "$PASSW" --reseller 2>&1 | grep -q created; then
+    oc admin update "$RES" --max_accounts=1 --allowed_plans="$(q "SELECT id FROM plans WHERE name='$PLAN'")" >/dev/null 2>&1
+    # the second one used to delete the lock, so the third started next to the first
+    for i in 1 2 3 4; do oc user-add "pwn$i$R" "$PASSW" "pw$i@example.net" "$PLAN" --reseller="$RES" --skip-images >/dev/null 2>&1 & sleep 1; done; wait
+    check "only as many are made as the limit allows" [ "$(q "SELECT COUNT(*) FROM users WHERE owner='$RES'")" = "1" ]
+    for i in 1 2 3; do oc plan-create name="pwp$i$R" description=x emails=1 ftp=1 domains=1 websites=1 disk=1 inodes=0 databases=1 cpu=1 ram=1 bandwidth=100 feature_set=default max_email_quota=1G max_hourly_email=10 reseller="$RES" >/dev/null 2>&1 & done; wait
+    OWN=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("own_plans",[])))' "/etc/openpanel/openadmin/resellers/$RES.json")
+    check "plans made at once are all theirs" [ "$OWN" = "3" ]
+    oc admin delete "$RES" --with-users >/dev/null 2>&1
+    for i in 1 2 3; do oc plan-delete "pwp$i$R" >/dev/null 2>&1; done
+else
+    skip "resellers are not available on this server"
+fi
 
 echo "Names that lead to other files"
 check "a domain with .. is refused" bash -c "! opencli domains-hsts '../$DB' enable </dev/null >/dev/null 2>&1"
