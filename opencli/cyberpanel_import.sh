@@ -61,7 +61,8 @@ backup() {
   <BackupWholeDir>1</BackupWholeDir>
   <masterDomain>$d</masterDomain>
   <phpSelection>PHP 8.3</phpSelection>
-  <userName>$1</userName>
+  <externalApp>$1</externalApp>
+  <userName>admin</userName>
   <email>pw@example.net</email>
   <ChildDomains>
     <domain>
@@ -110,7 +111,7 @@ check "the domain of the other account stays theirs" bash -c "opencli domains-wh
 
 owner=$(stat -c '%U %a' /home / /etc | md5sum)
 for name in .. ../../etc -x ''; do
-    backup "$G"; sed -i "s|<userName>.*</userName>|<userName>$name</userName>|" "$w/meta.xml"
+    backup "$G"; sed -i "s|<externalApp>.*</externalApp>|<externalApp>$name</externalApp>|; s|<userName>.*</userName>|<userName>$name</userName>|" "$w/meta.xml"
     import bad
     check "username '$name' is refused" grep -q "FATAL ERROR: Username" "$T/bad.log"
 done
@@ -126,6 +127,7 @@ openssl req -config "$T/o.cnf" -newkey rsa:2048 -nodes -keyout "$w/$d.privkey.pe
 openssl x509 -req -in "$T/r.csr" -CA "$T/ca.pem" -CAkey "$T/ca.key" -CAcreateserial -out "$w/$d.cert.pem" -days 9 2>/dev/null
 import "$G"
 check "it finishes" bash -c "tail -n 5 '$T/$G.log' | grep -q SUCCESS"
+check "under the system user of the website, not its owner admin" id "$G"
 check "with its files" grep -q "hello-$R" "$(data "$G")/public_html/index.html"
 check "that belong to the account" [ "$(stat -c %U "$(data "$G")/public_html/index.html")" = "$G" ]
 check "the domain is there" bash -c "opencli domains-whoowns '$d' | grep -qw '$G'"
