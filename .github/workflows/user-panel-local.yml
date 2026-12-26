@@ -109,6 +109,8 @@ jobs:
             mkdir -p logs
             PLAYWRIGHT_JSON_OUTPUT_NAME=logs/openpanel-latest.json npx playwright test -c openpanel/playwright.config.ts --project=tests --project=installers "${specs[@]}" --reporter=list,json
           else
+            # the script writes to a file, show it while it runs
+            mkdir -p logs; (until ls logs/openpanel-2*.log >/dev/null 2>&1; do sleep 1; done; tail -n +1 -F logs/openpanel-2*.log) &
             ./openpanel/run-tests.sh
           fi
       - name: Report

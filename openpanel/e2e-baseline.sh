@@ -338,7 +338,8 @@ if [ "$restart" != 0 ]; then
     if [ "$restart" = 2 ]; then
         (cd /root && podman-compose up -d --force-recreate openpanel >/dev/null 2>&1)
     else
-        podman restart openpanel >/dev/null
+        # while images are pulled to the shared store a restart can fail and leave it stopped
+        podman restart openpanel >/dev/null || { sleep 2; podman start openpanel >/dev/null; }
     fi
     for _ in $(seq 1 60); do
         curl -sk -o /dev/null --max-time 3 https://127.0.0.1:2083/login && break

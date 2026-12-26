@@ -104,9 +104,34 @@ if ! timeout 20 podman --url "unix:///run/user/$uid/podman/podman.sock" info >/d
     timeout 30 runuser -u pwci1 -- env HOME=/home/pwci1 XDG_RUNTIME_DIR="/run/user/$uid" podman info 2>&1 | tail -15
 fi
 wait $add; opencli user-list
+opencli domains-add ci1.tests.openpanel.org pwci1 </dev/null
+code=000
+for _ in $(seq 1 25); do
+    code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 4 https://ci1.tests.openpanel.org/); [ "$code" != 000 ] && [ "$code" -lt 500 ] && break; sleep 2
+done
+echo "a site of the account answers $code"
+if [ "$code" = 000 ] || [ "$code" -ge 500 ]; then
+    export CONTAINER_HOST="unix:///run/user/$(id -u pwci1)/podman/podman.sock"
+    podman --remote ps -a; podman --remote images | head -20
+    cat /tmp/autostart_pwci1.log 2>/dev/null | tail -30
+    services=$(cd /home/pwci1 && podman-compose config 2>/dev/null | grep -E '^  (apache|php-fpm-8.5):' | tr -d ' :' | tr '\n' ' ')
+    echo "services: $services"
+    # shellcheck disable=SC2086
+    (cd /home/pwci1 && timeout 200 podman-compose up -d apache php-fpm-8.5 2>&1 | tail -40)
+    podman --remote ps -a; for c in $(podman --remote ps -aq); do podman --remote logs --tail 15 "$c"; done
+    unset CONTAINER_HOST
+    curl -skv --max-time 20 https://ci1.tests.openpanel.org/ 2>&1 | tail -15
+    podman logs --tail 15 caddy; ss -ltnp | head -40
+    journalctl "_UID=$(id -u pwci1)" --no-pager -n 40
+    site_down=1
+fi
+# the installer pulls images into the shared store in the background, until it's done a stopped root container may not start again
+for _ in $(seq 1 180); do pgrep -f 'podman --root /var/lib/containers/shared-storage pull' >/dev/null || { sleep 3; pgrep -f 'podman --root /var/lib/containers/shared-storage pull' >/dev/null || break; }; sleep 3; done
+grep -c 'prefetch OK' /root/openpanel_install.log; grep 'prefetch FAIL' /root/openpanel_install.log
 for i in 1 2 3; do podman restart openpanel >/dev/null && echo "restart $i ok" || { echo "restart $i failed"; sleep 2; podman start openpanel; }; sleep 5; done
 podman restart openpanel || { podman inspect openpanel --format '{{.Image}} {{.State.Status}} {{.GraphDriver}}' ; podman images | head; mount | grep -c overlay; podman start openpanel; }
 id pwci1 >/dev/null 2>&1 && opencli user-delete pwci1 -y </dev/null | tail -2 || die "an account can't be made here"
+[ -z "${site_down:-}" ] || die "a site of a new account doesn't answer"
 for _ in $(seq 1 20); do curl -ksf -o /dev/null --max-time 3 "https://$HOST:2083/login" && break; sleep 3; done
 curl -ksf -o /dev/null "https://$HOST:2083/login" || die "the panel doesn't come back after a restart"
 echo "::endgroup::"
