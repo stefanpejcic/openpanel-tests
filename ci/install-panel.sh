@@ -28,6 +28,10 @@ step "Remove Docker and web servers"
 systemctl disable --now docker docker.socket containerd nginx apache2 mysql postgresql 2>/dev/null
 apt-get -qq purge -y 'docker*' 'moby*' containerd 'nginx*' 'apache2*'  >/dev/null 2>&1
 rm -rf /usr/lib/nginx /var/lib/docker
+# the image sets these for every login, accounts got the runner user's folders and their Podman didn't start; its home template has gigabytes of tools
+sed -i '/^XDG_/d' /etc/environment
+unset "${!XDG_@}"
+find /etc/skel -mindepth 1 -maxdepth 1 ! -name .bashrc ! -name .profile ! -name .bash_logout -exec rm -rf {} +
 df -h / ; free -g | head -2; nproc
 
 step "Install OpenPanel"
@@ -100,6 +104,7 @@ if ! timeout 20 podman --url "unix:///run/user/$uid/podman/podman.sock" info >/d
     timeout 30 runuser -u pwci1 -- env HOME=/home/pwci1 XDG_RUNTIME_DIR="/run/user/$uid" podman info 2>&1 | tail -15
 fi
 wait $add; opencli user-list
+for i in 1 2 3; do podman restart openpanel >/dev/null && echo "restart $i ok" || { echo "restart $i failed"; sleep 2; podman start openpanel; }; sleep 5; done
 podman restart openpanel || { podman inspect openpanel --format '{{.Image}} {{.State.Status}} {{.GraphDriver}}' ; podman images | head; mount | grep -c overlay; podman start openpanel; }
 id pwci1 >/dev/null 2>&1 && opencli user-delete pwci1 -y </dev/null | tail -2 || die "an account can't be made here"
 for _ in $(seq 1 20); do curl -ksf -o /dev/null --max-time 3 "https://$HOST:2083/login" && break; sleep 3; done
