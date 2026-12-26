@@ -49,3 +49,12 @@ bash opencli/account_names.sh
 TEST_PLAN='Standard plan' bash opencli/account_names.sh
 ```
 The accounts get a random name and are deleted at the end, no other account is changed.
+
+---
+
+## Restoring a changed archive
+Run on openpanel test server, not on playwright server. Restores archives that name another account's system user, folders outside the account, somebody else's ids or a link instead of `docker-data`, and checks that nothing outside the new account changes. Then restores a normal backup under another name:
+```
+bash opencli/restore_archives.sh
+TEST_PLAN='Standard plan' bash opencli/restore_archives.sh
+```
