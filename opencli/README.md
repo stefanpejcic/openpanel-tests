@@ -58,3 +58,12 @@ Run on openpanel test server, not on playwright server. Restores archives that n
 bash opencli/restore_archives.sh
 TEST_PLAN='Standard plan' bash opencli/restore_archives.sh
 ```
+
+---
+
+## Importing a changed cPanel backup
+Run on openpanel test server, not on playwright server. Imports a cPanel backup with commands in the database dump and names, links to other files and data for another account's domain, then a normal one:
+```
+bash opencli/cpanel_import.sh
+IMPORT_BRANCH=move-checks bash opencli/cpanel_import.sh     # the import script from another branch
+```
