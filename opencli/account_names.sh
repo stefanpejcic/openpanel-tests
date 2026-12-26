@@ -42,7 +42,7 @@ PLAN="${TEST_PLAN:-$(q 'SELECT name FROM plans ORDER BY id LIMIT 1')}"
 cleanup() {
     trap - EXIT INT TERM
     local u
-    for u in "$A" "$A2" "$B"; do oc user-delete "$u" -y >/dev/null 2>&1; done
+    for u in "$A" "$A2" "$B" "pwi$R"; do oc user-delete "$u" -y >/dev/null 2>&1; done
     oc admin delete "$RES" --with-users >/dev/null 2>&1
     rm -f "$CANARY"
     echo
@@ -91,6 +91,17 @@ pkill -P "$HOLD"; kill "$HOLD" 2>/dev/null; wait "$HOLD" 2>/dev/null
 ( oc user-suspend "$B" -y; oc user-unsuspend "$B" ) >/dev/null 2>&1 & oc user-suspend "$B" -y >/dev/null 2>&1; wait; oc user-unsuspend "$B" >/dev/null 2>&1
 check "suspended and unsuspended at the same time, it is active at the end" [ "$(q "SELECT username FROM users WHERE server='$B'")" = "$B" ]
 check "and its domain is served" [ -f "/etc/openpanel/caddy/domains/$DB.conf" ]
+
+echo "Stopped half-way"
+C="pwi$R"
+opencli user-add "$C" "$PASSW" "$C@example.net" "$PLAN" </dev/null >/dev/null 2>&1 & ADD=$!
+for i in $(seq 60); do id "$C" >/dev/null 2>&1 && break; sleep 0.5; done; sleep 1
+kill -TERM "$ADD"; wait "$ADD" 2>/dev/null
+check "a stopped account creation leaves nothing" bash -c "! id '$C' 2>/dev/null && [ ! -e '/home/$C' ]"
+oc user-add "$C" "$PASSW" "$C@example.net" "$PLAN" >/dev/null 2>&1; oc domains-add "$C.com" "$C" >/dev/null 2>&1
+opencli user-delete "$C" -y </dev/null >/dev/null 2>&1 & DEL=$!; sleep 1; kill -KILL "$DEL" 2>/dev/null; wait "$DEL" 2>/dev/null
+check "a delete that was killed can be started again" bash -c "opencli user-delete '$C' -y </dev/null 2>&1 | grep -qE 'deleted successfully|not found'"
+check "and nothing stays behind" bash -c "! id '$C' 2>/dev/null && [ ! -e '/etc/openpanel/caddy/domains/$C.com.conf' ] && [ ! -e '/etc/bind/zones/$C.com.zone' ]"
 
 echo "New accounts of a reseller at once"
 if oc admin new "$RES" "$PASSW" --reseller 2>&1 | grep -q created; then
