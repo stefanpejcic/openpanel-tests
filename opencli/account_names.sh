@@ -205,8 +205,18 @@ if [ -f "$Z" ] && podman exec openpanel_dns true 2>/dev/null; then
     sleep 1; echo "names-test 3600 IN A 192.0.2.55" >> "$Z"
     oc domains-dns reload "$DB" >/dev/null 2>&1
     check "a change is in the signed zone after a reload" grep -q '192.0.2.55' "$Z.signed"
-    check "the DNS server answers with it" bash -c "podman exec openpanel_dns dig +short names-test.$DB @127.0.0.1 2>/dev/null | grep -q 192.0.2.55"
+    # the image has no dig, and the reload is queued
+    NSIP=$(hostname -I | awk '{print $1}')
+    ask() { local i; for i in 1 2 3 4 5 6; do dig +dnssec +time=2 +tries=1 "names-test.$DB" "@$NSIP" 2>/dev/null | grep -A3 'ANSWER SECTION' | grep -q "$1" && return 0; sleep 1; done; return 1; }
+    if command -v dig >/dev/null; then
+        check "the DNS server answers with it" ask 192.0.2.55
+        check "and with its signature" ask RRSIG
+    else
+        skip "dig is not installed"
+    fi
     s1=$(grep -m1 -oE '[0-9]{10}' "$Z"); touch -d '9 days ago' "$Z"; touch -d '8 days ago' "$Z.signed"
+    # the one from cron may be running
+    while pgrep -f 'opencli sentinel' >/dev/null; do sleep 2; done
     oc sentinel >/dev/null 2>&1
     s2=$(grep -m1 -oE '[0-9]{10}' "$Z")
     check "old signatures are made again" [ -n "$(find "$Z.signed" -mmin -30)" ]
