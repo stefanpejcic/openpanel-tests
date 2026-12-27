@@ -1,5 +1,16 @@
 import { test, expect, request as playwrightRequest } from '@playwright/test';
 
+// /logout ends the login everywhere, with the shared session every later spec would be logged out
+test.use({ storageState: { cookies: [], origins: [] } });
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('textbox', { name: 'Username' }).fill(process.env.PANEL_USERNAME!);
+  await page.getByRole('textbox', { name: 'Password' }).fill(process.env.PANEL_PASSWORD!);
+  await page.locator('button[type="submit"]', { hasText: 'Sign in' }).first().click();
+  await expect(page).toHaveURL(/.*(dashboard|onboarding)/);
+});
+
 test('all keyboard shortcuts work correctly', async ({ page }) => {
   const apiContext = await playwrightRequest.newContext({
     storageState: await page.context().storageState(),

@@ -8,7 +8,7 @@ import path from 'path';
 // and stops working once removed, the port is never touched so the server can't be locked out
 
 const host = new URL(process.env.BASE_URL!).hostname;
-const SSH_OPTS = ['-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=10'];
+const SSH_OPTS = ['-o', 'BatchMode=yes', '-o', 'ControlPath=none', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=10'];
 
 // the auth methods sshd offers, from the "Permission denied (...)" of a login with none
 function offered(): string {
