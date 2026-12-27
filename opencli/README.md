@@ -65,7 +65,7 @@ TEST_PLAN='Standard plan' bash opencli/restore_archives.sh
 Run on openpanel test server, not on playwright server. Imports a cPanel backup with commands in the database dump and names, links to other files and data for another account's domain, then a normal one:
 ```
 bash opencli/cpanel_import.sh
-IMPORT_BRANCH=move-checks bash opencli/cpanel_import.sh     # the import script from another branch
+IMPORT_BRANCH=my-branch bash opencli/cpanel_import.sh     # the import script from another branch
 bash opencli/cyberpanel_import.sh     # the same for a CyberPanel backup
 bash opencli/directadmin_import.sh    # and for a DirectAdmin backup
 ```
