@@ -28,8 +28,11 @@ test("a reseller can't change a plan the administrator made", async ({ page }) =
     expect(seen[0].read_only).toBe(true);
     expect(await (await reseller.get('/plans')).text()).not.toContain('data-plan-id=');
 
-    const csrf_token = token(await (await reseller.get('/plans/new')).text());
+    const newPlan = await (await reseller.get('/plans/new')).text();
+    const csrf_token = token(newPlan);
     expect(csrf_token).not.toBe('');
+    // only plans the reseller made can be copied, and there are none yet
+    expect(newPlan).not.toContain('id="copy_from"');
     // the same values, so nothing changes on the server even if it goes through
     const same = Object.fromEntries(Object.entries(plan).filter(([, v]) => v !== null).map(([k, v]) => [k, String(v).replace(/ ?(GB|g)$/, '')]));
     const edit = await reseller.post(`/plans/${plan.id}`, { form: { ...same, csrf_token }, headers: referer });

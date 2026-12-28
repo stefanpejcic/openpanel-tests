@@ -3,6 +3,7 @@ import { createUser, deleteUser, loginAsUser, withAdminPage } from '../op-settin
 
 // a plan with every limit at 1 is created through the form, a user on it tries to go over each limit
 // in the user panel, the plan is edited and the user gets the new limit right away, all of it is removed after
+// CPU, memory, disk, inodes, port speed and hourly emails are set on the account, for those saving asks if existing users get them too
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
@@ -32,6 +33,21 @@ async function fillPlan(page: Page, values: Record<string, string>) {
     if (await el.evaluate(e => e.tagName) === 'SELECT') await el.selectOption(v);
     else await el.fill(v);
   }
+}
+
+const applyDialog = (page: Page) => page.getByRole('dialog', { name: 'Apply new limits to existing users?' });
+
+async function savePlan(page: Page, values: Record<string, string>) {
+  await page.goto(`/plans/${planId}`);
+  await fillPlan(page, values);
+  // the unsaved changes bar has a button with the same name
+  await page.locator('#plan-edit-form').getByRole('button', { name: 'Save changes' }).click();
+}
+
+// the CPU limit the account really runs with, the user's page reads it from the cgroup
+async function expectUserCores(page: Page, cores: number) {
+  await page.goto(`/users/${USER}`);
+  await expect(page.locator('main')).toContainText(`on the plan, ${cores} cores now`, { timeout: 5_000 });
 }
 
 test.afterAll(async ({ browser }, testInfo) => {
@@ -68,6 +84,43 @@ test('a plan is created with every limit', async ({ page }) => {
   for (const [k, v] of Object.entries(LIMITS)) {
     await expect(page.locator(`[name="${k}"]`).first(), k).toHaveValue(new RegExp(`^${v}(\\.0+)?\\s*(G|GB)?$`, 'i'));
   }
+  await expect(page.locator('.op-page-header')).toContainText('No users on this plan.');
+});
+
+test('the new plan form copies the limits of an existing plan', async ({ page }) => {
+  await page.goto('/plans/new');
+  await expect(page.locator('#cpu')).toHaveValue('');
+  await page.locator('#copy_from').selectOption(planId);
+  for (const k of ['domains_limit', 'websites_limit', 'disk_limit', 'inodes_limit', 'cpu', 'ram', 'bandwidth', 'max_email_quota', 'max_hourly_email'] as const) {
+    await expect(page.locator(`[name="${k}"]`), k).toHaveValue(new RegExp(`^${LIMITS[k]}(\\.0+)?$`));
+  }
+  // the copy still needs a name of its own
+  await expect(page.locator('#name')).toHaveValue('');
+});
+
+test('a plan that can not be created keeps what was typed in', async ({ page }) => {
+  await page.goto('/plans/new');
+  await page.locator('#copy_from').selectOption(planId);
+  await fillPlan(page, { name: PLAN, ftp_limit: '77', max_email_quota: '250M' });
+  await page.getByRole('button', { name: 'Create plan' }).click();
+  await expect(page.getByRole('alert').first()).toContainText('already exists', { timeout: 60_000 });
+  await expect(page.locator('#name')).toHaveValue(PLAN);
+  await expect(page.locator('#ftp_limit')).toHaveValue('77');
+  await expect(page.locator('#max_email_quota')).toHaveValue('250');
+  await expect(page.locator('#max_email_quota_unit')).toHaveValue('M');
+});
+
+test('the no limit button sets 0 and puts the number back, over the capacity of the server there is a warning', async ({ page }) => {
+  await page.goto(`/plans/${planId}`);
+  const button = page.getByRole('button', { name: 'No limit for CPU' });
+  await button.click();
+  await expect(page.locator('#cpu')).toHaveValue('0');
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await button.click();
+  await expect(page.locator('#cpu')).toHaveValue(/^1(\.0+)?$/);
+  await expect(page.getByText(/^This server has \d+ cores$/)).toBeVisible();
+  await page.locator('#cpu').fill('5000');
+  await expect(page.getByText(/^More than this server has, \d+ cores$/)).toBeVisible();
 });
 
 test('a user on the plan gets its CPU and memory limits', async ({ page, browser }, testInfo) => {
@@ -168,6 +221,50 @@ test('editing the plan raises the limit for its users right away', async ({ page
   await user.locator('#database_name').fill('pwdb2');
   await user.getByRole('button', { name: 'Create Database' }).click();
   await expect(user).toHaveURL(/created=/, { timeout: 60_000 });
+});
+
+test('the edit page counts the users on the plan and links to them', async ({ page }) => {
+  await page.goto(`/plans/${planId}`);
+  const link = page.locator('.op-page-header').getByRole('link', { name: '1 user', exact: true });
+  await expect(link).toHaveAttribute('href', `/users?plan=${PLAN}`);
+  await expect(page.locator('.op-page-header').getByRole('link', { name: USER, exact: true })).toHaveAttribute('href', `/users/${USER}`);
+});
+
+test('a limit that is read from the plan is saved without asking', async ({ page }) => {
+  await savePlan(page, { domains_limit: '2' });
+  await expect(page.getByRole('alert').first()).toContainText(/updated/i, { timeout: 60_000 });
+  await expect(applyDialog(page)).toHaveCount(0);
+});
+
+test('Cancel in the apply dialog saves nothing', async ({ page }) => {
+  await savePlan(page, { cpu: '2' });
+  // it says what changes and who is on the plan
+  await expect(applyDialog(page)).toContainText('1 user is already on this plan. Apply the new CPU to existing users too');
+  await expect(applyDialog(page).getByRole('link', { name: USER, exact: true })).toHaveAttribute('href', `/users/${USER}`);
+  await applyDialog(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(applyDialog(page)).toHaveCount(0);
+  await expect(page.locator('#cpu')).toHaveValue('2');
+  await page.goto(`/plans/${planId}`);
+  await expect(page.locator('#cpu')).toHaveValue(/^1(\.0+)?$/);
+});
+
+test('Only new users changes the plan and leaves the user on it alone', async ({ page }) => {
+  await expectUserCores(page, 1);
+  await savePlan(page, { cpu: '2' });
+  await applyDialog(page).getByRole('button', { name: 'Only new users' }).click();
+  await expect(page.getByRole('alert').first()).toContainText('not applied to 1 users', { timeout: 60_000 });
+  await page.goto(`/plans/${planId}`);
+  await expect(page.locator('#cpu')).toHaveValue(/^2(\.0+)?$/);
+  // plan-apply runs in the background, give a wrong one time to show up
+  await page.waitForTimeout(10_000);
+  await expectUserCores(page, 1);
+});
+
+test('Apply to existing users changes the limit of the user on the plan', async ({ page }) => {
+  await savePlan(page, { cpu: '3' });
+  await applyDialog(page).getByRole('button', { name: 'Apply to existing users' }).click();
+  await expect(page.getByRole('alert').first()).toContainText('Applying new limits to 1 users', { timeout: 60_000 });
+  await expect(() => expectUserCores(page, 3)).toPass({ timeout: 60_000 });
 });
 
 test('a plan in use can not be deleted', async ({ page }) => {
