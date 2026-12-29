@@ -82,7 +82,7 @@ test('settings tab saves and restores destination and retention', async ({ page 
 
   await destinationInput.fill('/etc/openpanel/backups/system-e2e-test');
   await retentionInput.fill('14');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   await expect(page.getByRole('alert')).toContainText(/Backup settings saved/);
   await expect(destinationInput).toHaveValue('/etc/openpanel/backups/system-e2e-test');
@@ -91,7 +91,7 @@ test('settings tab saves and restores destination and retention', async ({ page 
   // restore original values
   await destinationInput.fill(originalDestination);
   await retentionInput.fill(originalRetention);
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText(/Backup settings saved/);
 
   console.log('settings tab saved and restored destination/retention');

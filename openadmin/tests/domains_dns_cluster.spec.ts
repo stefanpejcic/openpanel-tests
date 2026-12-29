@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
+import { gotoPastIntro } from '../op-settings';
 
 // NOTE: verify-only -- enabling/disabling DNS clustering and adding a cluster node are
 // real, hard-to-revert-safely actions affecting DNS sync across servers. We only check
 // that the UI renders correctly for whichever state the environment is currently in.
 
 test('dns cluster page renders enabled or disabled branch', async ({ page }) => {
-  await page.goto('/domains/dns-cluster');
+  await gotoPastIntro(page, '/domains/dns-cluster');
   await expect(page).toHaveURL(/domains\/dns-cluster/);
 
   await expect(page.locator('#tour-dns-cluster-toggle')).toBeVisible();
@@ -22,7 +23,7 @@ test('dns cluster page renders enabled or disabled branch', async ({ page }) => 
 });
 
 test('add server form validates IPv4 format client-side', async ({ page }) => {
-  await page.goto('/domains/dns-cluster');
+  await gotoPastIntro(page, '/domains/dns-cluster');
 
   const addServerLink = page.getByText('Add Server', { exact: true });
   const visible = await addServerLink.isVisible().catch(() => false);
@@ -40,7 +41,7 @@ test('add server form validates IPv4 format client-side', async ({ page }) => {
 });
 
 test('search filters cluster nodes table', async ({ page }) => {
-  await page.goto('/domains/dns-cluster');
+  await gotoPastIntro(page, '/domains/dns-cluster');
 
   const rows = page.locator('#exiting_users tbody tr');
   const count = await rows.count();

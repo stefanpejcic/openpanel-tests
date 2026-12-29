@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-// Server > SSH: password authentication off makes sshd stop offering it, a key added on the Keys tab logs in
+// Server > SSH: password authentication off makes sshd stop offering it, a key added under Authorized keys logs in
 // and stops working once removed, the port is never touched so the server can't be locked out
 
 const host = new URL(process.env.BASE_URL!).hostname;
@@ -22,7 +22,7 @@ function keyLogin(keyFile: string): boolean {
 }
 
 async function setPasswordAuth(page: Page, value: 'yes' | 'no') {
-  await page.goto('/server/ssh#basic');
+  await page.goto('/server/ssh');
   await page.locator('select#password_auth').selectOption(value);
   await page.locator('select#password_auth').evaluate(el => (el as HTMLSelectElement).form!.requestSubmit());
   await expect(page.getByText('SSH settings updated.')).toBeVisible({ timeout: 60_000 });
@@ -45,7 +45,7 @@ test('password authentication off is no longer offered by sshd', async ({ page }
   await expect.poll(() => offered(), { timeout: 60_000, intervals: [3_000] }).toContain('password');
 });
 
-test('a key added on the Keys tab logs in and stops after it is removed', async ({ page }) => {
+test('a key added under Authorized keys logs in and stops after it is removed', async ({ page }) => {
   test.setTimeout(240_000);
   test.skip(!offered().includes('publickey'), 'public key authentication is off');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pw-ssh-'));

@@ -123,3 +123,34 @@ test('results take the place of the menu, clearing the search brings it back', a
   await expect(search).toHaveValue('');
   await expect(menu).toBeVisible();
 });
+
+test('F opens the search, but not while typing or under a dialog', async ({ page }) => {
+  await page.goto('/dashboard');
+  const search = page.locator('#searchInput');
+  const isOpen = () => page.evaluate(() => document.documentElement.classList.contains('sidebar-open'));
+  for (const wide of [true, false]) {
+    // the full menu and the one with icons only
+    if ((await isOpen()) !== wide) await page.evaluate(() => (window as any).toggleSidebar());
+    await page.keyboard.press('f');
+    await expect(search).toBeFocused();
+    await expect(search).toBeVisible();
+    await expect(search, 'the F itself is not typed').toHaveValue('');
+    await page.keyboard.type('firef');
+    await expect(search).toHaveValue('firef');
+    await page.keyboard.press('Escape');
+    await expect(search).not.toBeFocused();
+    await expect(search).toHaveValue('');
+  }
+
+  // Ctrl+F stays the browser's own search
+  await page.keyboard.press('Control+f');
+  await expect(search).not.toBeFocused();
+
+  await page.keyboard.press('Control+k');
+  const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(help).toBeVisible();
+  await page.keyboard.press('f');
+  await expect(search).not.toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
+});

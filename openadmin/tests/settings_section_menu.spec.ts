@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 const PAGES = ['/settings/open-panel', '/settings/custom-code', '/settings/defaults', '/settings/general', '/settings/notifications', '/settings/updates', '/settings/php', '/settings/defaults/files',
   '/security/bot-control', '/security/waf', '/security/waf/logs', '/domains/vhost-templates', '/domains/file-templates', '/domains/zone-templates', '/emails/settings',
-  '/server/resource-usage', '/server/resource-usage/history', '/plans/new'];
+  '/server/resource-usage', '/server/resource-usage/history', '/server/swap', '/server/ssh', '/plans/new'];
 
 test('long pages have a menu of their sections', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -94,3 +94,36 @@ test('user page shows its menu once, as tabs only on small screens', async ({ pa
   await expect(menu).toBeHidden();
   await expect(tabs).toBeVisible();
 });
+
+// what stays on top covered the title, on narrow screens on every page
+for (const width of [1500, 1100, 390]) {
+  test(`a link to a section shows its title below the bars at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    for (const url of ['/server/resource-usage#disk', '/server/resource-usage#disk-io', '/settings/notifications#thresholds', '/domains/vhost-templates#nginx', '/security/bot-control#traffic']) {
+      await page.goto('about:blank');
+      await page.goto(url);
+      const gap = () => page.evaluate(() => {
+        const bars = [...document.querySelectorAll('#header, [data-page-bar]')].filter(e => getComputedStyle(e).position === 'sticky');
+        return Math.round(document.getElementById(location.hash.slice(1))!.getBoundingClientRect().top - Math.max(...bars.map(b => b.getBoundingClientRect().bottom)));
+      });
+      await page.waitForTimeout(1500);
+      expect(Math.abs(await gap() - 24), `${url} is ${await gap()}px below the bars`).toBeLessThanOrEqual(2);
+    }
+  });
+}
+
+test('a table head stops below the usage tiles', async ({ page }) => {
+  // the table has to fit, a wider one scrolls sideways and its head stays with it
+  await page.setViewportSize({ width: 1920, height: 500 });
+  await page.goto('/server/resource-usage');
+  const head = page.locator('#io-table-wrapper thead');
+  await expect(head).toHaveClass(/op-head/);
+  await head.evaluate(h => { const r = h.closest('table')!.getBoundingClientRect(); scrollTo(0, scrollY + r.top - 120); });
+  await page.waitForTimeout(300);
+  const [top, bar] = await page.evaluate(() => [document.querySelector('#io-table-wrapper thead')!.getBoundingClientRect().top, document.querySelector('[data-page-bar]')!.getBoundingClientRect().bottom]);
+  const rows = await page.locator('#io-table-wrapper tbody').evaluate(b => b.getBoundingClientRect().bottom);
+  if (rows > bar + 40) expect(top).toBeGreaterThanOrEqual(bar - 3);
+  const over = await page.evaluate(() => { const b = document.querySelector('[data-page-bar]')!, r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 4)); });
+  expect(over, 'the table covers the tiles').toBe(true);
+});
+

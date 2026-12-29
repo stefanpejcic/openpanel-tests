@@ -13,7 +13,7 @@ const SLAVE_URL = process.env.SLAVE_URL;
 // one at a time afterwards as the 'tests' project, in file order (a-plans, aa-users first, zzz-api last)
 const PARALLEL_SPECS = [
   'account', 'dashboard', 'databases', 'domains_logs_stats', 'domains_ssl', 'login_2fa',
-  'misc_endpoints', 'security_center', 'security_imunify', 'server_migrate', 'server_resource_usage',
+  'misc_endpoints', 'notifications_gallery', 'security_center', 'security_imunify', 'server_migrate', 'server_resource_usage',
   'server_root_password', 'services_crash_logs', 'services_limits', 'services_podman', 'settings_caddy',
   'settings_license', 'shortcuts', 'support_report', 'system_ips', 'tasks', 'users_import',
 ];

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { gotoPastIntro } from '../op-settings';
 
 // multi-server checks on the master, they only run when a slave is set in .env
 const SLAVE_URL = process.env.SLAVE_URL;
@@ -7,7 +8,7 @@ test.skip(!SLAVE_URL, 'SLAVE_URL not set');
 const slaveHost = () => new URL(SLAVE_URL!).hostname;
 
 test('servers table lists the slave with its actions', async ({ page }) => {
-  await page.goto('/server/cluster');
+  await gotoPastIntro(page, '/server/cluster');
   const row = page.locator('tr', { hasText: slaveHost() }).first();
   await expect(row).toBeVisible();
   for (const name of ['Open', 'Pause', 'Make master', 'Remove']) {
@@ -32,13 +33,13 @@ test('lists show rows of the slave with a server column', async ({ page }) => {
 });
 
 test('install command carries an invite', async ({ page }) => {
-  await page.goto('/server/cluster');
+  await gotoPastIntro(page, '/server/cluster');
   await page.getByRole('button', { name: 'Generate install command' }).click();
   await expect(page.locator('#install_cmd')).toHaveValue(/--join-cluster=opinvite-/);
 });
 
 test('pausing the slave hides its rows until resumed', async ({ page }) => {
-  await page.goto('/server/cluster');
+  await gotoPastIntro(page, '/server/cluster');
   const row = () => page.locator('tr', { hasText: slaveHost() }).first();
   await row().getByRole('button', { name: 'Pause', exact: true }).click();
   await expect(row()).toContainText('paused');
@@ -49,7 +50,7 @@ test('pausing the slave hides its rows until resumed', async ({ page }) => {
     expect(slave.paused).toBeTruthy();
     await expect(page.locator(`tr[data-cluster-node="${slave.id}"]`)).toHaveCount(0);
   } finally {
-    await page.goto('/server/cluster');
+    await gotoPastIntro(page, '/server/cluster');
     await row().getByRole('button', { name: 'Resume', exact: true }).click();
   }
   await expect(row().getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
@@ -82,7 +83,7 @@ test('crons are applied on all servers by default from the master', async ({ pag
 });
 
 test('health lists the slave online with its stats', async ({ page }) => {
-  await page.goto('/server/cluster');
+  await gotoPastIntro(page, '/server/cluster');
   const health = await (await page.request.get('/server/cluster/health')).json();
   expect(health.role).toBe('master');
   const slave = health.servers.find((s: any) => s.address === slaveHost());

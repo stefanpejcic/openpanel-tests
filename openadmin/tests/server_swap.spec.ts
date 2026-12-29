@@ -7,9 +7,13 @@ test('swap page loads with current usage, devices table, and controls', async ({
   await expect(page).toHaveURL(/server\/swap/);
 
   await expect(page.getByRole('heading', { name: 'Swap', level: 1, exact: true })).toBeVisible();
-  await expect(page.getByRole('paragraph').filter({ hasText: /^Total$/ })).toBeVisible();
-  await expect(page.getByRole('paragraph').filter({ hasText: /^Used$/ })).toBeVisible();
-  await expect(page.getByRole('paragraph').filter({ hasText: /^Free$/ })).toBeVisible();
+  // a square is 1%, so the colored ones match the number above them
+  const map = page.locator('#swap-map');
+  const ram = Number((await map.locator('.sw-h span').first().innerText()).match(/(\d+)%$/)![1]);
+  expect(ram).toBeGreaterThan(0);
+  await expect(map.locator('.sw-g').first().locator('i')).toHaveCount(100);
+  await expect(map.locator('.sw-g').first().locator('i:not([class=""])')).toHaveCount(ram);
+  await expect(map.locator('.sw-say b')).toBeVisible();
 
   const rows = page.locator('tbody tr');
   const count = await rows.count();

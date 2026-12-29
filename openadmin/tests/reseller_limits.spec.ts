@@ -16,7 +16,7 @@ let allowedPlan = '';
 let reseller: Page;
 
 async function loginAs(browser: Browser, username: string, password: string): Promise<Page> {
-  const context = await browser.newContext({ baseURL: process.env.BASE_URL, ignoreHTTPSErrors: true });
+  const context = await browser.newContext({ baseURL: process.env.BASE_URL, ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
   const page = await context.newPage();
   await page.goto('/login');
   await page.getByRole('textbox', { name: 'Username' }).fill(username);
@@ -45,7 +45,10 @@ test.afterAll(async ({ browser }, testInfo) => {
 test('a reseller package is created with its limits', async ({ page }) => {
   await page.goto('/resellers');
   const enable = page.getByRole('button', { name: 'Enable Resellers' });
-  if (await enable.isVisible().catch(() => false)) await enable.click();
+  if (await enable.isVisible().catch(() => false)) {
+    await enable.click();
+    await expect(enable).toBeHidden({ timeout: 10_000 });
+  }
   await page.goto('/plans/resellers');
   test.skip(await page.locator('input[name="action"][value="create"]').count() === 0, 'reseller packages need Enterprise');
 

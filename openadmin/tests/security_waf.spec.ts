@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
+import { gotoPastIntro } from '../op-settings';
 
 test('waf settings page loads with status select and active/total badge', async ({ page }) => {
-  await page.goto('/security/waf');
+  await gotoPastIntro(page, '/security/waf');
   await expect(page).toHaveURL(/security\/waf/);
 
   await expect(page.locator('#status')).toBeVisible();
@@ -14,7 +15,7 @@ test('waf settings page loads with status select and active/total badge', async 
 });
 
 test('manage rules link navigates to waf rules page', async ({ page }) => {
-  await page.goto('/security/waf');
+  await gotoPastIntro(page, '/security/waf');
   await page.locator('#tour-waf-manage-rules').click();
   await expect(page).toHaveURL(/security\/waf\/rules/);
   await expect(page.locator('#waf_sets')).toBeVisible();

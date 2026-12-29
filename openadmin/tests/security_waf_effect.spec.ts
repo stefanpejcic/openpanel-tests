@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { gotoPastIntro } from '../op-settings';
 import { openUserPanel } from '../op-settings';
 
 // with the WAF on an attack-looking request to a user's domain is refused, switched off on Security > WAF
@@ -11,12 +12,12 @@ const DOMAIN = 'pwwaf11518.tests.openpanel.org';
 const ATTACK = `https://${DOMAIN}/?id=1%27%20OR%20%271%27%3D%271`;
 
 async function wafStatus(page: Page): Promise<string> {
-  await page.goto('/security/waf');
+  await gotoPastIntro(page, '/security/waf');
   return page.locator('select#status').inputValue();
 }
 
 async function setWaf(page: Page, on: boolean) {
-  await page.goto('/security/waf');
+  await gotoPastIntro(page, '/security/waf');
   await page.locator('select#status').selectOption(on ? 'yes' : 'no');
   await page.locator('#waf-status-form button[type="submit"]').click();
   const ok = page.getByRole('alertdialog').getByRole('button').filter({ hasText: /disable|continue|yes/i });

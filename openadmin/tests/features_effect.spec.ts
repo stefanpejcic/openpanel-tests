@@ -21,7 +21,7 @@ async function setFeatures(page: Page, on: (name: string) => boolean) {
     const toggle = row(page, n).locator('button[type="button"]').first();
     if ((await toggle.getAttribute('aria-checked') === 'true') !== on(n)) await toggle.click();
   }
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('features updated successfully')).toBeVisible();
 }
 

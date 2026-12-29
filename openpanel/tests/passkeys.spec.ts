@@ -80,3 +80,63 @@ test('remove a passkey', async ({ page, baseURL }) => {
   await expect(page.locator('tr', { hasText: passkeyName })).toHaveCount(0);
   console.log('passkey removed:', passkeyName);
 });
+
+// the login page has its own scripts, so a passkey that registers fine can still fail to log in
+test('log in with a passkey', async ({ page, browser, baseURL }) => {
+  test.skip(isIpBased(baseURL), 'passkeys require a domain-based URL');
+  test.setTimeout(90_000);
+
+  const { client, authenticatorId } = await addVirtualAuthenticator(page);
+  await page.goto('/account/passkeys');
+  const passkeyName = `Login Passkey ${Date.now()}`;
+  page.once('dialog', dialog => dialog.accept(passkeyName));
+  await page.locator('#add-passkey-btn').click();
+  const row = page.locator('tr', { hasText: passkeyName });
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  const { credentials } = await client.send('WebAuthn.getCredentials', { authenticatorId });
+  expect(credentials.length).toBeGreaterThan(0);
+
+  // a browser that isn't logged in, with the same key
+  const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
+  try {
+    const login = await context.newPage();
+    const errors: string[] = [];
+    login.on('pageerror', e => errors.push(e.message));
+    login.on('dialog', d => { errors.push(d.message()); d.dismiss(); });
+    const key = await addVirtualAuthenticator(login);
+    // the key answers only after the click
+    await key.client.send('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId: key.authenticatorId, enabled: false });
+    for (const credential of credentials) {
+      await key.client.send('WebAuthn.addCredential', { authenticatorId: key.authenticatorId, credential });
+    }
+    await login.goto('/login');
+    await login.locator('#passkey-login-btn').click();
+    await key.client.send('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId: key.authenticatorId, enabled: true });
+    await expect(login, errors.join('; ')).toHaveURL(/dashboard/, { timeout: 30_000 });
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+    await page.waitForLoadState('load');
+    await row.getByRole('button', { name: 'Remove' }).click();
+    await confirmDialog(page);
+    await expect(row).toHaveCount(0);
+  }
+});
+
+// no key in this browser: the message is on the page and says something, it's not a script error in a browser dialog
+test('a failed passkey login shows a message on the page', async ({ browser, baseURL }) => {
+  test.skip(isIpBased(baseURL), 'passkeys require a domain-based URL');
+  const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
+  try {
+    const page = await context.newPage();
+    const dialogs: string[] = [];
+    page.on('dialog', d => { dialogs.push(d.message()); d.dismiss(); });
+    await page.route('**/login/passkey/begin', route => route.fulfill({ status: 500, body: '' }));
+    await page.goto('/login');
+    await page.locator('#passkey-login-btn').click();
+    await expect(page.locator('#passkey-error')).toContainText(/passkey/i);
+    expect(dialogs).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});

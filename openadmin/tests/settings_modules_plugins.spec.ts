@@ -36,6 +36,13 @@ test('the plugin store opens from Add plugin and from ?type=plugin', async ({ pa
   for (const row of await page.locator('li[data-row]:visible').all()) await expect(row).toHaveAttribute('data-type', 'plugin');
 });
 
+test('the installed plugins are listed without opening Add plugin', async ({ page }) => {
+  // install, update and uninstall come back to this address
+  await page.goto('/settings/modules?edition=plugin');
+  await expect(page.locator('input[type="radio"][value="plugin"]')).toBeChecked();
+  await expect(page.locator('#plugin-store')).toBeHidden();
+});
+
 test('unknown or unsafe plugin names are refused', async ({ page }) => {
   await post(page, '/settings/modules/plugins/install', 'pw-not-a-plugin');
   await expect(page.getByText('Error: plugin not found in the plugin list.').first()).toBeVisible();

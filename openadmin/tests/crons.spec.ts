@@ -6,7 +6,7 @@ test('manage crons', async ({ page }) => {
   await page.goto('/server/crons');
   await expect(page).toHaveURL(/server\/crons/);
 
-  const saveButton = page.getByRole('button', { name: /save/i });
+  const saveButton = page.getByRole('button', { name: 'Save', exact: true });
   const successToast = page.getByText('Cron jobs updated successfully');
 
   // the previous save's toast is still up when the next one is clicked, so waiting for it alone reads
@@ -73,7 +73,7 @@ test('logging on a job can be turned off and back on', async ({ page }) => {
   const set = async (on: boolean) => {
     await page.goto('/server/crons');
     await box.setChecked(on, { force: true });
-    await page.getByRole('button', { name: /save/i }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Cron jobs updated successfully')).toBeVisible({ timeout: 30_000 });
     await page.goto('/server/crons');
     await expect(box).toBeChecked({ checked: on });

@@ -22,13 +22,13 @@ test('vhost editor loads, edits, saves, and reverts', async ({ page }) => {
   const comment = `\n# test-comment-${Date.now()}`;
 
   await textarea.fill(original + comment);
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.waitForLoadState();
   await expect(page.locator('#bind_content')).toHaveValue(new RegExp(comment.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 
   // revert
   await page.locator('#bind_content').fill(original);
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.waitForLoadState();
   await expect(page.locator('#bind_content')).toHaveValue(original);
 

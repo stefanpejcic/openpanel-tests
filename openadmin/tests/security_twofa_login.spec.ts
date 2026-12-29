@@ -21,7 +21,7 @@ function totp(secret: string, offset = 0): string {
 }
 
 async function freshLogin(browser: Browser): Promise<Page> {
-  const ctx = await browser.newContext({ baseURL: process.env.BASE_URL, ignoreHTTPSErrors: true });
+  const ctx = await browser.newContext({ baseURL: process.env.BASE_URL, ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
   const p = await ctx.newPage();
   await p.goto('/login');
   await p.getByRole('textbox', { name: 'Username' }).fill(ADMIN);
@@ -65,15 +65,13 @@ test('with 2FA on, logging in needs the authenticator code', async ({ page, brow
   // a fresh login stops at the code
   const wrong = await freshLogin(browser);
   await expect(wrong).toHaveURL(/\/login\/2fa/);
-  await wrong.locator('[name="code"]').fill(totp(secret, 4));
-  await wrong.locator('[name="code"]').press('Enter');
+  await wrong.locator('[name="code"]').fill(totp(secret, 4)); // the sixth digit sends it
   await expect(wrong).not.toHaveURL(/dashboard/);
   await wrong.context().close();
 
   const right = await freshLogin(browser);
   await expect(right).toHaveURL(/\/login\/2fa/);
-  await right.locator('[name="code"]').fill(totp(secret));
-  await right.locator('[name="code"]').press('Enter');
+  await right.locator('[name="code"]').fill(totp(secret)); // the sixth digit sends it
   await expect(right).toHaveURL(/dashboard|onboarding|users/);
   await right.context().close();
 });

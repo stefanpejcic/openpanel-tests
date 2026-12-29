@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
+import { gotoPastIntro } from '../op-settings';
 
 test('resellers page loads with table', async ({ page }) => {
-  await page.goto('/resellers');
+  await gotoPastIntro(page, '/resellers');
   await expect(page).toHaveURL(/resellers/);
   await expect(page.locator('#exiting_users')).toBeVisible();
 

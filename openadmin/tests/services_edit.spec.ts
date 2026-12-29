@@ -22,7 +22,7 @@ test('invalid JSON is rejected client-side without submitting', async ({ page })
   const original = await textarea.inputValue();
 
   await textarea.fill('{not valid json');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   // form submission is prevented entirely (no redirect), so the page and
   // the broken content both remain exactly as left
@@ -40,7 +40,7 @@ test('saving the same (unchanged) JSON round-trips successfully', async ({ page 
   const original = await textarea.inputValue();
   const parsedOriginal = JSON.parse(original);
 
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/services\/edit/);
   await expect(page.getByRole('alert')).toContainText(/Config file updated successfully/);
 

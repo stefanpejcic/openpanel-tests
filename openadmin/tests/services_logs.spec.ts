@@ -57,7 +57,7 @@ test('edit log paths page validates JSON before submitting', async ({ page }) =>
 
   // submit invalid JSON, should be rejected client-side and stay on the page
   await textarea.fill('{not valid json');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/services\/logs\/edit/);
   await expect(textarea).toHaveValue('{not valid json');
 

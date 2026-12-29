@@ -52,11 +52,14 @@ test('remove passkey form has a confirm dialog and is not submitted', async ({ p
   const exists = await removeForm.count();
   test.skip(exists === 0, 'No passkeys registered on this account to inspect');
 
-  await expect(removeForm).toHaveAttribute('onsubmit', /confirm\(/);
+  await expect(removeForm).toHaveAttribute('data-confirm', /Remove this passkey/);
 
-  // dismiss the confirm dialog so the passkey is NOT actually removed
-  page.once('dialog', dialog => dialog.dismiss());
+  // cancel in the panel's own dialog so the passkey is NOT actually removed
   await removeForm.getByRole('button', { name: 'Remove' }).click();
+  const dialog = page.locator('[data-op-confirm]');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(removeForm).toBeVisible();
 
   await expect(page).toHaveURL(/security\/passkeys/);
   console.log('remove passkey confirm dialog dismissed, passkey not removed');

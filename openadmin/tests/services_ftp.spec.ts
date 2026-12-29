@@ -1,17 +1,18 @@
 import { test, expect } from '@playwright/test';
+import { gotoPastIntro } from '../op-settings';
 
 test('ftp accounts page renders branch matching current ftp server status', async ({ page }) => {
-  await page.goto('/services/ftp');
+  await gotoPastIntro(page, '/services/ftp');
   await expect(page).toHaveURL(/services\/ftp/);
 
   await expect(page.locator('#tour-ftp-status')).toBeVisible();
 
-  const notInstalled = page.getByText('FTP server is not installed');
+  const notInstalled = page.getByRole('heading', { name: "the FTP server isn't installed" });
   const stopped = page.getByText('FTP server is not running');
   const crashed = page.getByText('FTP server is crashed');
 
   if (await notInstalled.isVisible().catch(() => false)) {
-    await expect(page.getByText('docker --context default compose up -d openadmin_ftp')).toBeVisible();
+    await expect(page.locator('#ftp-install button[type=submit]')).toBeVisible();
     console.log('ftp: not installed branch rendered');
   } else if (await stopped.isVisible().catch(() => false)) {
     await expect(page.locator('#start_ftpserver')).toBeVisible();
@@ -26,7 +27,7 @@ test('ftp accounts page renders branch matching current ftp server status', asyn
 });
 
 test('configuration tab navigates to ftp settings page', async ({ page }) => {
-  await page.goto('/services/ftp');
+  await gotoPastIntro(page, '/services/ftp');
 
   const configTab = page.locator('#tour-ftp-config-tab');
   const visible = await configTab.isVisible().catch(() => false);

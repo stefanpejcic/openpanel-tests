@@ -150,3 +150,16 @@ test('pid 1 can be traced but not killed', async ({ page }) => {
   expect(body).toMatch(/PID 1 can(&#39;|')t be killed/);
 });
 });
+
+test('a long command is cut short, so the table fits and its head stays on top', async ({ page }) => {
+  await page.goto('/server/processes');
+  const head = page.locator('#processes_table thead');
+  await expect(head).toHaveClass(/op-head/);
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await expect.poll(() => head.evaluate(e => Math.round(e.getBoundingClientRect().top))).toBeLessThanOrEqual(64);
+  expect(await head.evaluate(e => e.getBoundingClientRect().top)).toBeGreaterThan(50);
+
+  const command = page.locator('#processes_table tbody td:last-child > div').first();
+  await command.click();
+  await expect(command).not.toHaveClass(/truncate/);
+});

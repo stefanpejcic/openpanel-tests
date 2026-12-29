@@ -114,9 +114,8 @@ test('enable 2FA', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Password' }).fill(PASSWORD!);
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await expect(page.locator('#twofa_code')).toBeVisible();
-  await page.fill('#twofa_code', '000000');
-  await page.click('button[type="submit"]');
-  await expect(page.locator('.bg-red-50, .bg-red-500\\/10')).toBeVisible();
+  await page.fill('#twofa_code', '000000'); // the sixth digit sends it
+  await expect(page.locator('[data-login-alert]')).toBeVisible();
   await expect(page.locator('#twofa_code')).toBeVisible();
   // test with correct
   await page.goto(`/login`);
@@ -125,8 +124,7 @@ test('enable 2FA', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await expect(page.locator('#twofa_code')).toBeVisible();
   const totpToken = await generate({ secret: totpSecret });
-  await page.fill('#twofa_code', totpToken);
-  await page.click('button[type="submit"]');
+  await page.fill('#twofa_code', totpToken); // the sixth digit sends it
   await expect(page).toHaveURL(/.*dashboard/);
 });
 

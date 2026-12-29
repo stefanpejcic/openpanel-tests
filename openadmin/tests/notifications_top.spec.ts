@@ -184,6 +184,8 @@ test('every notification is open and the list follows the click, the scroll, the
   const rows = page.locator('tr[data-n]');
   const items = page.locator('article[data-n]');
   test.skip((await rows.count()) < 12, 'needs at least 12 notifications');
+  // short rows of a fresh server leave nothing to scroll
+  await page.addStyleTag({ content: '.nt-panes article { min-height: 260px }' });
   await expect(items).toHaveCount(await rows.count());
   const id = (i: number) => rows.nth(i).getAttribute('data-n');
   const picked = page.locator('tr[aria-selected="true"]');

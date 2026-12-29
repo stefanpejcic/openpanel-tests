@@ -217,3 +217,11 @@ export async function deleteUser(page: Page, username: string) {
 export async function loginAsUser(browser: Browser, testInfo: TestInfo, username: string): Promise<Page> {
   return userPanelTab(browser, testInfo, username);
 }
+
+// opens a page without the section that explains what it's for, the closing isn't saved so the admin still gets it
+export async function gotoPastIntro(page: Page, url: string) {
+  await page.route('**/ui/pref', r => r.fulfill({ status: 204 }));
+  await page.goto(url);
+  const close = page.locator('[data-intro] [data-x]');
+  if (await close.count()) await close.click();
+}

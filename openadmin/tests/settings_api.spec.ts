@@ -5,7 +5,7 @@ test('api settings page renders branch matching current state', async ({ page })
   await expect(page).toHaveURL(/settings\/api/);
 
   const disabledByBasicAuth = page.getByText('API Access is Disabled because BasicAuth is enabled');
-  const disabled = page.getByText('API Access Disabled');
+  const disabled = page.getByText(/API Access Disabled|Manage the server from your own apps/);
   // with API access on the page shows the Swagger UI explorer
   const enabledForm = page.locator('#swagger-ui-container');
 

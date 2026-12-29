@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
+import { gotoPastIntro } from '../op-settings';
 
 // NOTE: verify-only -- starting a migration is a one-way, long-running server action
 // with no cancel/undo in the UI. We only confirm the pre-start form (or, if a migration
 // is already running on this environment, the polling/progress UI) renders correctly.
 
 test('migrate page shows start form or in-progress status', async ({ page }) => {
-  await page.goto('/server/migrate');
+  await gotoPastIntro(page, '/server/migrate');
   await expect(page).toHaveURL(/server\/migrate/);
 
   const startForm = page.locator('#tour-migrate-host');

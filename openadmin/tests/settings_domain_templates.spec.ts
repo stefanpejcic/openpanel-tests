@@ -60,7 +60,7 @@ test('edit zone for a domain', async ({ page }) => {
   const existingContent = await textarea.inputValue();
   const updatedContent = `${existingContent}\n;added a comment`;
   await textarea.fill(updatedContent);
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText(`Zone file for ${domainName} saved successfully and DNS service reloaded.`)).toBeVisible();
   await expect(textarea).toHaveValue(/;added a comment/);
   // TODO: check backend added \n at end of file

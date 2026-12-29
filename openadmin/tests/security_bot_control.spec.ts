@@ -1,4 +1,5 @@
 import { APIRequestContext, Browser, Page, test, expect, request as pwRequest } from '@playwright/test';
+import { gotoPastIntro } from '../op-settings';
 
 // /security/bot-control: AI crawler policy per domain, checked live against caddy with fake user agents, every change is put back
 
@@ -43,13 +44,13 @@ function policyRow(page: Page, domain: string) {
 }
 
 async function setPolicy(page: Page, domain: string, policy: string) {
-  await page.goto('/security/bot-control');
+  await gotoPastIntro(page, '/security/bot-control');
   await policyRow(page, domain).locator('select[name="policy"]').selectOption(policy);
   await expect(page.getByText(`Updated AI & bot policy for ${domain} to '${policy}'.`)).toBeVisible({ timeout: 60_000 });
 }
 
 async function setLimit(page: Page, n: number) {
-  await page.goto('/security/bot-control');
+  await gotoPastIntro(page, '/security/bot-control');
   const form = page.locator('#bot_rate_limit');
   await form.locator('#rate_limit').fill(String(n));
   await form.getByRole('button', { name: 'Save' }).click();
@@ -76,7 +77,7 @@ async function withDomain(page: Page, fn: (domain: string, api: APIRequestContex
   let enabledHere = false;
   try {
     if (!before.module_enabled) {
-      await page.goto('/security/bot-control');
+      await gotoPastIntro(page, '/security/bot-control');
       await page.getByRole('button', { name: 'Enable module' }).first().click();
       await expect(page.getByText(/AI & Bot Control module enabled/)).toBeVisible({ timeout: 60_000 });
       enabledHere = true;
@@ -85,7 +86,7 @@ async function withDomain(page: Page, fn: (domain: string, api: APIRequestContex
   } finally {
     if (enabledHere) {
       // turning the module off puts every domain back on allow too
-      await page.goto('/security/bot-control');
+      await gotoPastIntro(page, '/security/bot-control');
       await page.getByRole('button', { name: 'Disable module' }).click();
       await expect(page.getByText(/AI & Bot Control module disabled/)).toBeVisible({ timeout: 60_000 });
     } else if ((await state(page)).domains.find(d => d.domain === domain)?.policy !== target!.policy) {
@@ -113,7 +114,7 @@ async function apiPost(api: APIRequestContext, data: object) {
 }
 
 test('page loads with module switch, traffic report and per-site policies', async ({ page }) => {
-  await page.goto('/security/bot-control');
+  await gotoPastIntro(page, '/security/bot-control');
   await expect(page.getByRole('heading', { name: 'AI & bot control', exact: true })).toBeVisible();
   // no badge anymore, the header has Disable module when it's on and the page an Enable module button when off
   await expect(page.getByRole('button', { name: /^(Enable|Disable) module$/ }).first()).toBeVisible();
@@ -138,7 +139,7 @@ test('time window filter is kept in the report', async ({ page }) => {
 
 test('rate limit rejects values out of range', async ({ page }) => {
   const before = (await state(page)).rate_limit;
-  await page.goto('/security/bot-control');
+  await gotoPastIntro(page, '/security/bot-control');
   const input = page.locator('#rate_limit');
   await expect(input).toHaveAttribute('min', '1');
   await expect(input).toHaveAttribute('max', '100000');
@@ -241,7 +242,7 @@ test('API shows the same state and changes the limit and policies like the page'
       const set = await apiPost(api!, { action: 'set_rate_limit', rate_limit: lower });
       expect(set.status, set.body.error).toBe(200);
       expect((await state(page)).rate_limit).toBe(lower);
-      await page.goto('/security/bot-control');
+      await gotoPastIntro(page, '/security/bot-control');
       await expect(page.locator('#rate_limit')).toHaveValue(String(lower));
     } finally {
       expect((await apiPost(api!, { action: 'set_rate_limit', rate_limit: original })).status).toBe(200);
@@ -265,7 +266,7 @@ test('API shows the same state and changes the limit and policies like the page'
 });
 
 async function loginAs(browser: Browser, username: string, password: string): Promise<Page> {
-  const context = await browser.newContext({ baseURL: process.env.BASE_URL, ignoreHTTPSErrors: true });
+  const context = await browser.newContext({ baseURL: process.env.BASE_URL, ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
   const page = await context.newPage();
   await page.goto('/login');
   await page.getByRole('textbox', { name: 'Username' }).fill(username);

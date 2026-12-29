@@ -61,11 +61,21 @@ test('license details, servers and a license that is not confirmed', async ({ pa
   await expect(page.locator('.btn-verify')).toHaveText('Re-verify');
 });
 
-test('the Community edition shows its limits and what Enterprise adds', async ({ page }) => {
+test('the Community edition shows the yearly price and what Enterprise adds', async ({ page }) => {
   await page.goto('/license');
   test.skip((await page.locator('#enterprise-upgrade').count()) === 0, 'this server has a license');
-  await expect(page.locator('#enterprise-upgrade')).toContainText(/\d+ of \d+ used/);
-  await expect(page.getByRole('link', { name: 'Get Enterprise' })).toHaveAttribute('href', /my\.openpanel\.com/);
-  await page.getByRole('link', { name: 'I have a key' }).click();
-  await expect(page.locator('#license-key')).toBeInViewport();
+  const box = page.locator('#enterprise-upgrade');
+  await expect(box).toContainText('/ year per server');
+  await expect(box.locator('h3')).not.toHaveCount(0);
+  await expect(page.locator('#lic-coupon')).toHaveClass(/lic-on/);
+  await expect(box.getByRole('link', { name: 'Buy a license' })).toHaveAttribute('href', /billingcycle=annually/);
+  // the limits are there only when one of them is full
+  const used = await box.locator('.lic-l b').allTextContents();
+  if (used.length) expect(used.some(t => { const [a, b] = t.split(' of ').map(Number); return a >= b; })).toBe(true);
+  for (const name of ['I have a key', 'Enter a key']) {
+    await page.locator('#license-key').blur();
+    await page.getByRole('link', { name }).click();
+    await expect(page.locator('#license-key')).toBeFocused();
+    await expect(page.locator('#license-key')).toBeInViewport();
+  }
 });

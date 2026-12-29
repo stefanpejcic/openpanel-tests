@@ -1,0 +1,678 @@
+{
+  "/administrators": [
+    {"type": "error", "text": "Error: Account testinguser does not exist!", "from": "account_activity.go:55"},
+    {"type": "error", "text": "Error: Username can only contain letters, numbers, and underscores.", "from": "administrators.go:130"},
+    {"type": "error", "text": "Error: Password must be 6-30 characters and contain no spaces.", "from": "administrators.go:135"},
+    {"type": "error", "text": "Error: Missing required fields.", "from": "administrators.go:141"},
+    {"type": "error", "text": "Error: Administrator accounts can only be renamed or password changed from this page. For suspending use the table.", "from": "administrators.go:307"},
+    {"type": "error", "text": "Error: Administrator testinguser does not exist!", "from": "administrators.go:314"},
+    {"type": "error", "text": "Error: Super Administrator and Reseller users can not be edited!", "from": "administrators.go:320"}
+  ],
+  "/settings/api": [
+    {"type": "error", "text": "Error executing opencli: '['opencli', 'config', 'update', 'api', 'on']': exit status 1", "from": "api_settings.go:73"},
+    {"type": "warning", "text": "API could not be updated.", "from": "api_settings.go:81"}
+  ],
+  "/backups/user": [
+    {"type": "error", "text": "Invalid schedule choice.", "from": "backups.go:272"},
+    {"type": "success", "text": "Saved. The custom schedule (15 3 * * 1) is kept, change it from scheduled actions.", "from": "backups.go:274"},
+    {"type": "error", "text": "Could not find the docker-backup cron entry to update.", "from": "backups.go:288"},
+    {"type": "error", "text": "Failed to update the cron schedule: exit status 1", "from": "backups.go:293"},
+    {"type": "error", "text": "Schedule saved, but failed to update the new-account template: exit status 1", "from": "backups.go:299"},
+    {"type": "success", "text": "Saved. Central backups disabled -- each user's own backup.env settings apply.", "from": "backups.go:305"},
+    {"type": "success", "text": "Saved. Backups now run daily for every user.", "from": "backups.go:307"},
+    {"type": "error", "text": "Failed to read backup.env: exit status 1", "from": "backups.go:320"},
+    {"type": "error", "text": "Select a backup destination.", "from": "backups.go:326"},
+    {"type": "warning", "text": "Saved, but exit status 1.", "from": "backups.go:350"},
+    {"type": "error", "text": "Failed to save backup.env: exit status 1", "from": "backups.go:353"},
+    {"type": "error", "text": "Saved, but existing accounts could not be listed: exit status 1", "from": "backups.go:358"},
+    {"type": "warning", "text": "Saved and applied to 12 accounts, failed for: drupal.tests.openpanel.org", "from": "backups.go:365"},
+    {"type": "success", "text": "Saved and applied to all 12 existing accounts. Their backup.env now follows this configuration, backups are admin-managed, and their backup containers are restarting.", "from": "backups.go:367"},
+    {"type": "success", "text": "Saved. New accounts get this backup.env, existing accounts keep their own.", "from": "backups.go:370"},
+    {"type": "error", "text": "Failed to update excluded accounts: exit status 1", "from": "backups.go:462"},
+    {"type": "success", "text": "Saved. 3 account(s) updated.", "from": "backups.go:464"},
+    {"type": "loading", "text": "Running backups for all users…", "from": "backups_user.html:43"},
+    {"type": "success", "text": "User backups completed.", "from": "backups.go:498"},
+    {"type": "error", "text": "Backup failed: no space left on device", "from": "backups.go:495"}
+  ],
+  "/backups/system": [
+    {"type": "error", "text": "Failed to save backup settings: exit status 1", "from": "backups.go:534"},
+    {"type": "success", "text": "Backup settings saved.", "from": "backups.go:536"},
+    {"type": "loading", "text": "Running system backup", "from": "backups_system.html:33"},
+    {"type": "success", "text": "Backup completed successfully.", "from": "backups.go:613"},
+    {"type": "error", "text": "Backup failed: no space left on device", "from": "backups.go:610"},
+    {"type": "success", "text": "Restored openpanel-2026-12-28.tar.gz. Affected services may need a restart to pick up the restored config.", "from": "backups.go:644"},
+    {"type": "error", "text": "Restore failed: exit status 1", "from": "backups.go:641"},
+    {"type": "success", "text": "Deleted openpanel-2026-12-28.tar.gz.", "from": "backups.go"},
+    {"type": "error", "text": "Failed to delete openpanel-2026-12-28.tar.gz: permission denied", "from": "backups.go"}
+  ],
+  "/server/cluster": [
+    {"type": "error", "text": "Multi-server requires a valid Enterprise license.", "from": "cluster.go:45"},
+    {"type": "error", "text": "A master can't join another cluster.", "from": "cluster.go:225"},
+    {"type": "error", "text": "Could not add server: exit status 1", "from": "cluster.go:240"},
+    {"type": "success", "text": "node-2 joined the cluster.", "from": "cluster.go:243"},
+    {"type": "warning", "text": "Removed here, but the server could not be told: exit status 1", "from": "cluster.go:249"},
+    {"type": "success", "text": "Server removed from the cluster.", "from": "cluster.go:252"},
+    {"type": "warning", "text": "Select at least one server to sync.", "from": "cluster.go:271"},
+    {"type": "error", "text": "Sync failed: exit status 1", "from": "cluster.go:320"},
+    {"type": "success", "text": "Settings synced from the master. Restarted: caddy, openpanel.", "from": "cluster.go:323"},
+    {"type": "success", "text": "Sync settings saved.", "from": "cluster.go:338"},
+    {"type": "success", "text": "Settings restored from backup testinguser. Restarted: caddy, openpanel.", "from": "cluster.go:348"},
+    {"type": "success", "text": "This server left the cluster and is standalone again.", "from": "cluster.go:357"},
+    {"type": "success", "text": "Server paused. Settings applied to all servers skip it until you resume it.", "from": "cluster.go:368"},
+    {"type": "success", "text": "Server resumed. Sync it to pick up settings changed while it was paused.", "from": "cluster.go:371"},
+    {"type": "success", "text": "Server color saved.", "from": "cluster.go:380"},
+    {"type": "error", "text": "Could not change the master: exit status 1", "from": "cluster.go:393"},
+    {"type": "success", "text": "is now the master. Manage the cluster from its own OpenAdmin, logging in with that server's admin account.", "from": "cluster.go:396"},
+    {"type": "success", "text": "node-2 is now the master. Manage the cluster from its own OpenAdmin, logging in with that server's admin account.", "from": "cluster.go:396"},
+    {"type": "error", "text": "Could not start the update: exit status 1", "from": "cluster.go:402"},
+    {"type": "success", "text": "Update started. That server restarts its services when it finishes, it can show as offline meanwhile.", "from": "cluster.go:405"},
+    {"type": "error", "text": "Move refused: exit status 1", "from": "cluster.go:413"},
+    {"type": "success", "text": "Moving testinguser from node-1 to node-2. Progress is shown below.", "from": "cluster.go:416"},
+    {"type": "success", "text": "Account removed from the source server, the move is complete.", "from": "cluster.go:458"},
+    {"type": "success", "text": "Copy removed from the destination server, the account runs on the source again.", "from": "cluster.go:458"}
+  ],
+  "/server/crons": [
+    {"type": "error", "text": "Failed to update cron jobs: exit status 1", "from": "cronjobs.go:290"},
+    {"type": "success", "text": "Cron jobs updated successfully", "from": "cronjobs.go:296"}
+  ],
+  "/settings/custom-code": [
+    {"type": "success", "text": "Files updated successfully!", "from": "custom_code.go:136"}
+  ],
+  "/databases": [
+    {"type": "success", "text": "Imported dump.sql into wordpress_db of user testinguser.", "from": "databases_transfer.go:212"}
+  ],
+  "/settings/defaults": [
+    {"type": "error", "text": "Environment file not found.", "from": "defaults.go:566"},
+    {"type": "error", "text": "Webserver nginx is not defined in the default docker-compose.yml template.", "from": "defaults.go:572"},
+    {"type": "error", "text": "Failed to update defaults: exit status 1", "from": "defaults.go:633"},
+    {"type": "success", "text": "New defaults saved successfully!", "from": "defaults.go:635"}
+  ],
+  "/settings/defaults/files": [
+    {"type": "success", "text": "Files updated successfully!", "from": "defaults.go:809"},
+    {"type": "error", "text": "Failed to update defaults: exit status 1", "from": "defaults.go:910"},
+    {"type": "error", "text": "Failed to fetch docker-compose.yml file from Github. Status code: 404", "from": "defaults.go:917"},
+    {"type": "success", "text": "Defaults reset successfully from remote source!", "from": "defaults.go:921"},
+    {"type": "success", "text": "Validation passed. You can now save.", "from": "settings_defaults_templates.html:204"},
+    {"type": "warning", "text": "Validation failed.", "from": "settings_defaults_templates.html:207", "details": "services.mysql.ports.0 must be a string\nyaml: line 42: mapping values are not allowed in this context"},
+    {"type": "error", "text": "Unexpected error: Failed to fetch", "from": "settings_defaults_templates.html:210"}
+  ],
+  "/domains/dns-cluster": [
+    {"type": "error", "text": "Failed to enable DNS cluster: exit status 1", "from": "dns_cluster.go:385"},
+    {"type": "success", "text": "DNS cluster enabled successfully.", "from": "dns_cluster.go:388"},
+    {"type": "error", "text": "IP address is required.", "from": "dns_cluster.go:394"},
+    {"type": "error", "text": "Invalid IP address format.", "from": "dns_cluster.go:396"},
+    {"type": "error", "text": "Only IPv4 addresses are currently supported.", "from": "dns_cluster.go:398"},
+    {"type": "error", "text": "IP address already exists in configuration.", "from": "dns_cluster.go:407"},
+    {"type": "error", "text": "Cannot reach 203.0.113.10 via rndc on port 953. Ensure the slave has allow-new-zones yes, a matching rndc key, and controls block configured. See: https://openpanel.com/docs/articles/domains/how-to-setup-dns-cluster-in-openpanel/", "from": "dns_cluster.go:409"},
+    {"type": "error", "text": "Failed to add IP to DNS cluster: exit status 1", "from": "dns_cluster.go:413"},
+    {"type": "success", "text": "IP 203.0.113.10 added to DNS cluster successfully.", "from": "dns_cluster.go:416"},
+    {"type": "error", "text": "IP 203.0.113.10 not found in DNS cluster configuration.", "from": "dns_cluster.go:432"},
+    {"type": "error", "text": "Failed to remove IP from DNS cluster: exit status 1", "from": "dns_cluster.go:434"},
+    {"type": "success", "text": "IP 203.0.113.10 removed from DNS cluster successfully.", "from": "dns_cluster.go:437"}
+  ],
+  "/domains/zone-templates": [
+    {"type": "success", "text": "Template updated successfully!", "from": "dns_templates.go:35"}
+  ],
+  "/domains/file-templates": [
+    {"type": "success", "text": "Templates updated successfully!", "from": "domain_templates.go:67"}
+  ],
+  "/domains/vhost-templates": [
+    {"type": "success", "text": "Templates updated successfully!", "from": "domain_templates.go:92"}
+  ],
+  "/domains": [
+    {"type": "error", "text": "Domain and username are required.", "from": "domains.go:300"},
+    {"type": "error", "text": "Invalid domain or username.", "from": "domains.go:306"},
+    {"type": "error", "text": "User \"testinguser\" is not one of your users.", "from": "domains.go:312"},
+    {"type": "info", "text": "Domain \"ruby.tests.openpanel.org\" added for user \"testinguser\".", "from": "domains.go:339"},
+    {"type": "error", "text": "Failed to add domain: exit status 1", "from": "domains.go:342"},
+    {"type": "error", "text": "Error: domain ruby.tests.openpanel.org is not owned by one of your users.", "from": "domains.go:407"},
+    {"type": "error", "text": "Error: HSTS not enabled for ruby.tests.openpanel.org: the domain has no valid SSL certificate yet", "from": "domains.go:430"},
+    {"type": "error", "text": "Error: the domain has no valid SSL certificate yet", "from": "domains.go:443"},
+    {"type": "error", "text": "Error: 'example' is not a valid DNS action", "from": "domains.go:455"},
+    {"type": "error", "text": "Error: suspension reason 'example' does not exist", "from": "domains.go:477"},
+    {"type": "error", "text": "Error: exit status 1", "from": "domains.go:490"},
+    {"type": "error", "text": "Unknown feature: example", "from": "domains.go:507"},
+    {"type": "info", "text": "Successfully disabled HSTS for domain ruby.tests.openpanel.org", "from": "domains.go:514"},
+    {"type": "info", "text": "Successfully enabled HSTS for domain ruby.tests.openpanel.org", "from": "domains.go:514"},
+    {"type": "info", "text": "Successfully suspended HSTS for domain ruby.tests.openpanel.org", "from": "domains.go:514"},
+    {"type": "info", "text": "Successfully checked HSTS for domain ruby.tests.openpanel.org", "from": "domains.go:514"},
+    {"type": "info", "text": "Successfully executed HSTS for domain ruby.tests.openpanel.org", "from": "domains.go:514"},
+    {"type": "error", "text": "Failed to disable HSTS for domain: exit status 1", "from": "domains.go:516"},
+    {"type": "error", "text": "Stats file for domain ruby.tests.openpanel.org not found. Data is generated every 24h.", "from": "domains_stats.go:35"},
+    {"type": "success", "text": "PHP version for ruby.tests.openpanel.org updated to 8.3", "from": "domains_list.html:1025"},
+    {"type": "error", "text": "Failed to update PHP version", "from": "domains_list.html:1028"},
+    {"type": "error", "text": "Error occurred during bulk action.", "from": "domains_list.html:503"},
+    {"type": "warning", "text": "None of the selected items support this action.", "from": "bulk-actions.js:68"},
+    {"type": "success", "text": "Suspend: completed successfully for all 3 selected item(s). ruby.tests.openpanel.org, drupal.tests.openpanel.org, moodle.tests.openpanel.org", "from": "bulk.go:222"},
+    {"type": "info", "text": "Renew SSL: started for 3 selected item(s), the list shows when each one is done.", "from": "bulk.go:222"},
+    {"type": "warning", "text": "Suspend: 1 of 3 selected item(s) failed. drupal.tests.openpanel.org (exit status 1).", "from": "bulk.go:222"}
+  ],
+  "/domains/caddy": [
+    {"type": "error", "text": "Invalid domain name format.", "from": "domains_caddy_files.go:60"},
+    {"type": "success", "text": "Caddyfile for domain ruby.tests.openpanel.org saved successfully and reloaded.", "from": "domains_caddy_files.go:101"},
+    {"type": "error", "text": "Caddyfile validation failed. Changes were reverted. Error.", "from": "domains_caddy_files.go:116", "details": "nginx: [emerg] unexpected \"}\" in /etc/nginx/conf.d/site.conf:42\nnginx: configuration file /etc/nginx/nginx.conf test failed"},
+    {"type": "error", "text": "Error saving Caddyfile for ruby.tests.openpanel.org.", "from": "domains_caddy_files.go:122"},
+    {"type": "error", "text": "Error reading Caddy file for domain ruby.tests.openpanel.org.", "from": "domains_caddy_files.go:133"}
+  ],
+  "/domains/config": [
+    {"type": "success", "text": "Main configuration file for testinguser saved successfully and nginx reloaded.", "from": "domains_config_files.go:91"},
+    {"type": "error", "text": "Main configuration file for testinguser can't be empty, nothing was saved.", "from": "domains_config_files.go:97"},
+    {"type": "error", "text": "The nginx configuration test failed, nothing was changed.", "from": "domains_config_files.go:99", "details": "nginx: [emerg] unexpected \"}\" in /etc/nginx/conf.d/site.conf:42\nnginx: configuration file /etc/nginx/nginx.conf test failed"},
+    {"type": "error", "text": "Error saving main configuration file for testinguser.", "from": "domains_config_files.go:101"},
+    {"type": "error", "text": "Error reading main configuration file for user testinguser.", "from": "domains_config_files.go:112"}
+  ],
+  "/domains/dns": [
+    {"type": "error", "text": "Invalid domain name format.", "from": "domains_dns_zones.go:165"},
+    {"type": "error", "text": "Domain ruby.tests.openpanel.org is not owned by one of your users.", "from": "domains_dns_zones.go:170"},
+    {"type": "success", "text": "Zone file for ruby.tests.openpanel.org saved successfully and DNS service reloaded.", "from": "domains_dns_zones.go:212"},
+    {"type": "error", "text": "Zone file validation failed. Changes reverted. Error.", "from": "domains_dns_zones.go:228", "details": "nginx: [emerg] unexpected \"}\" in /etc/nginx/conf.d/site.conf:42\nnginx: configuration file /etc/nginx/nginx.conf test failed"},
+    {"type": "error", "text": "Error occurred, original zone file restored. Exception: exit status 1", "from": "domains_dns_zones.go:239"},
+    {"type": "error", "text": "Critical error: could not restore backup! Exception: exit status 1", "from": "domains_dns_zones.go:241"},
+    {"type": "error", "text": "Error reading DNS zone file for ruby.tests.openpanel.org.", "from": "domains_dns_zones.go:253"}
+  ],
+  "/domains/log/{domain}": [
+    {"type": "error", "text": "Invalid domain name format.", "from": "domains_logs.go:142"},
+    {"type": "error", "text": "Error reading log file: exit status 1", "from": "domains_logs.go:166"},
+    {"type": "error", "text": "Log file not found for domain ruby.tests.openpanel.org.", "from": "domains_logs.go:166"},
+    {"type": "success", "text": "Copied to clipboard.", "from": "domains_logs.html:216"},
+    {"type": "error", "text": "Could not copy, the browser blocked clipboard access.", "from": "domains_logs.html:216"}
+  ],
+  "/domains/ratelimit": [
+    {"type": "error", "text": "Only administrators can change the server default.", "from": "domains_ratelimit.go:299"},
+    {"type": "error", "text": "Limits must be whole numbers, 0 turns a limit off.", "from": "domains_ratelimit.go:305"},
+    {"type": "error", "text": "Failed to save the server default: exit status 1", "from": "domains_ratelimit.go:310"},
+    {"type": "success", "text": "Server default rate limit turned off.", "from": "domains_ratelimit.go:314"},
+    {"type": "success", "text": "Server default set to 300/min per IP and 3000/min per domain.", "from": "domains_ratelimit.go:316"},
+    {"type": "error", "text": "Domain ruby.tests.openpanel.org is not owned by one of your users.", "from": "domains_ratelimit.go:322"},
+    {"type": "error", "text": "Pick default, custom or off.", "from": "domains_ratelimit.go:329"},
+    {"type": "success", "text": "Rate limit for ruby.tests.openpanel.org updated.", "from": "domains_ratelimit.go:338"},
+    {"type": "error", "text": "Unknown action.", "from": "domains_ratelimit.go:344"}
+  ],
+  "/domains/ssl/{domain}": [
+    {"type": "error", "text": "Invalid domain name format.", "from": "domains_ssl.go:119"},
+    {"type": "error", "text": "Certificate and private key are required.", "from": "domains_ssl.go:136"},
+    {"type": "error", "text": "Invalid certificate.", "from": "domains_ssl.go:138"},
+    {"type": "error", "text": "Invalid private key.", "from": "domains_ssl.go:140"},
+    {"type": "error", "text": "An error occurred: exit status 1", "from": "domains_ssl.go:146"},
+    {"type": "error", "text": "Invalid action! Only AutoSSL or Custom are available.", "from": "domains_ssl.go:208"}
+  ],
+  "/domains/transfer/{domain}": [
+    {"type": "error", "text": "No such domain.", "from": "domains_transfer.go:136"}
+  ],
+  "/domains/vhost": [
+    {"type": "error", "text": "Invalid domain name format.", "from": "domains_vhost_files.go:79"},
+    {"type": "success", "text": "VirtualHosts file for ruby.tests.openpanel.org saved successfully and nginx reloaded.", "from": "domains_vhost_files.go:98"},
+    {"type": "error", "text": "The webserver configuration test failed, nothing was changed.", "from": "domains_vhost_files.go:104", "details": "nginx: [emerg] unexpected \"}\" in /etc/nginx/conf.d/site.conf:42\nnginx: configuration file /etc/nginx/nginx.conf test failed"},
+    {"type": "error", "text": "Error saving VirtualHosts file for ruby.tests.openpanel.org.", "from": "domains_vhost_files.go:106"},
+    {"type": "error", "text": "Error reading VirtualHosts file for domain ruby.tests.openpanel.org.", "from": "domains_vhost_files.go:117"}
+  ],
+  "/emails/domain-limits": [
+    {"type": "error", "text": "Save failed: exit status 1", "from": "email_domain_limits.go:373"},
+    {"type": "success", "text": "File saved and postfwd reloaded.", "from": "email_domain_limits.go:376"},
+    {"type": "error", "text": "The limit has to be at least 1 email per hour.", "from": "emails_domain_limits.html:331"},
+    {"type": "error", "text": "Reading the mail log failed.", "from": "emails_domain_limits.html:313"}
+  ],
+  "/emails/settings": [
+    {"type": "error", "text": "Failed to update relay settings: exit status 1", "from": "emails.go:587"},
+    {"type": "success", "text": "Relay configuration updated! Mailserver will be restarted in the background to apply it.", "from": "emails.go:591"},
+    {"type": "error", "text": "Error: Email storage location cannot be changed when email accounts already exist.", "from": "emails.go:605"},
+    {"type": "error", "text": "Error: Invalid email storage location. Provide either 'user_dir' or full path.", "from": "emails.go:607"},
+    {"type": "error", "text": "Error: exit status 1", "from": "emails.go:609"},
+    {"type": "success", "text": "Email storage location updated successfully. Make sure to stop and start Mailserver for new storage to apply", "from": "emails.go:611"},
+    {"type": "error", "text": "Error setting webmail domain: 'webmail.example.net' already exists in Caddy configuration.", "from": "emails.go:622"},
+    {"type": "error", "text": "Failed to update webmail domain.", "from": "emails.go:624"},
+    {"type": "success", "text": "Webmail domain updated successfully!", "from": "emails.go:626"},
+    {"type": "warning", "text": "webmail.example.net has no DNS record yet. Point it at this server, webmail links use http://203.0.113.5:8080 until it resolves.", "from": "emails.go:628"},
+    {"type": "error", "text": "Failed to switch the webmail client to Roundcube: exit status 1", "from": "emails.go:639"},
+    {"type": "success", "text": "Webmail client is now Roundcube.", "from": "emails.go:641"},
+    {"type": "error", "text": "Invalid webmail client selected.", "from": "emails.go:644"},
+    {"type": "info", "text": "Configuration updated! ClamAV and Fail2ban require Mailserver to be recreated. Make sure to stop&start the service.", "from": "emails.go:688"},
+    {"type": "success", "text": "Configuration updated successfully! Mailserver will be restarted in the background to apply new configuration.", "from": "emails.go:690"},
+    {"type": "error", "text": "Enter a number of days from 1 to 365.", "from": "emails_track.go:169"},
+    {"type": "error", "text": "Could not save the number of days, check that email_track_days is in openpanel.config.", "from": "emails_track.go:171"},
+    {"type": "success", "text": "Email logs are now kept for 30 days.", "from": "emails_track.go:173"}
+  ],
+  "/emails/accounts": [
+    {"type": "error", "text": "Error creating a Golub session for user. Check that /etc/openpanel/golub/sso.key exists.", "from": "emails.go:1468"},
+    {"type": "error", "text": "Error creating a session for user. Check if the webmail service is running.", "from": "emails.go:1483"},
+    {"type": "info", "text": "Fixing permissions of info@ruby.tests.openpanel.org...", "from": "emails_accounts.html:970"},
+    {"type": "success", "text": "Permissions fixed.", "from": "emails_accounts.html:978"},
+    {"type": "error", "text": "Could not fix the permissions.", "from": "emails_accounts.html:978"},
+    {"type": "success", "text": "Fixing permissions in the background, see Server > Tasks.", "from": "email_permissions.go"},
+    {"type": "error", "text": "Domain, username and password are required.", "from": "emails_new.go"},
+    {"type": "error", "text": "Username can only contain letters, numbers, and . _ % + - (no @).", "from": "emails_new.go"},
+    {"type": "error", "text": "Password must be 8 to 128 characters with no spaces.", "from": "emails_new.go"},
+    {"type": "error", "text": "Invalid quota unit.", "from": "emails_new.go"},
+    {"type": "error", "text": "The mailserver is not installed.", "from": "emails_new.go"}
+  ],
+  "/emails/rspamd": [
+    {"type": "error", "text": "Could not change Rspamd: exit status 1", "from": "emails_rspamd.go:166"},
+    {"type": "success", "text": "Rspamd is off. The mail server restarts in the background to apply it.", "from": "emails_rspamd.go:171"}
+  ],
+  "/features": [
+    {"type": "error", "text": "Invalid feature set name.", "from": "features.go:137"},
+    {"type": "error", "text": "Name for feature set is required.", "from": "features.go:142"},
+    {"type": "success", "text": "Feature set created successfully.", "from": "features.go:157"},
+    {"type": "warning", "text": "Feature set already exists.", "from": "features.go:159"},
+    {"type": "error", "text": "Invalid action.", "from": "features.go:212"},
+    {"type": "success", "text": "Features updated successfully.", "from": "features.go:236"},
+    {"type": "success", "text": "All features disabled successfully.", "from": "features.go:243"},
+    {"type": "success", "text": "All features enabled successfully.", "from": "features.go:266"},
+    {"type": "error", "text": "Error: default features set can not be deleted.", "from": "features.go:270"},
+    {"type": "error", "text": "Error: feature set starter can not be deleted as it is used by a hosting package.", "from": "features.go:280"},
+    {"type": "success", "text": "features set starter deleted successfully.", "from": "features.go:287"}
+  ],
+  "/services/ftp/settings": [
+    {"type": "error", "text": "Error saving FTP configuration - no content provided!", "from": "ftp.go:389"},
+    {"type": "error", "text": "Error reading or updating config file. - Check openadmin error log", "from": "ftp.go:403"},
+    {"type": "error", "text": "Config updated, but failed to reload the FTP server.", "from": "ftp.go:409"},
+    {"type": "success", "text": "Config updated successfully. FTP server reloaded to apply changes.", "from": "ftp.go:411"},
+    {"type": "error", "text": "Invalid quota, use a number of MB or a value like 500M or 2G.", "from": "ftp.go"},
+    {"type": "error", "text": "Invalid FTP username.", "from": "ftp.go"}
+  ],
+  "/settings/general": [
+    {"type": "success", "text": "Settings updated: email address, plan", "from": "general.go:212"},
+    {"type": "info", "text": "No changes made.", "from": "general.go:214"}
+  ],
+  "/import/cpanel": [
+    {"type": "error", "text": "Resellers can only import OpenPanel backups.", "from": "importer.go:267"},
+    {"type": "error", "text": "Backup file is required.", "from": "importer.go:274"},
+    {"type": "success", "text": "Import process from /root/backup-testinguser.tar.gz (OpenPanel backup) has started.", "from": "importer.go:294"},
+    {"type": "error", "text": "Backup path and plan name are required.", "from": "importer.go:300"},
+    {"type": "error", "text": "Error during execution: exit status 1", "from": "importer.go:318"},
+    {"type": "success", "text": "Import process from /root/backup-testinguser.tar.gz (cPanel backup) has started.", "from": "importer.go:325"}
+  ],
+  "/import/transfer/": [
+    {"type": "error", "text": "Error: Server IP and OpenPanel username are required.", "from": "importer.go:777"},
+    {"type": "error", "text": "Error starting transfer: exit status 1", "from": "importer.go:798"},
+    {"type": "success", "text": "Transfer process for account testinguser started in the background.", "from": "importer.go:800"}
+  ],
+  "/security/imunify/": [
+    {"type": "error", "text": "Failed to generate token for auto-login to ImunifyAV. Please use SSH user and password to login.", "from": "imunify.go:147"},
+    {"type": "error", "text": "User \"testinguser\" is not one of your users.", "from": "imunify.go:187"},
+    {"type": "error", "text": "Failed to open ImunifyAV for testinguser.", "from": "imunify.go:193"},
+    {"type": "info", "text": "ImunifyAV scan queued for testinguser, the result shows up here once it finishes.", "from": "imunify_scan.go:203"},
+    {"type": "error", "text": "ImunifyAV is not installed.", "from": "imunify_scan.go"},
+    {"type": "error", "text": "Invalid username.", "from": "imunify_scan.go"}
+  ],
+  "/dashboard": [
+    {"type": "error", "text": "Generating report failed. Please try running from the terminal: 'opencli report --public --non-interactive'.", "from": "license_page.go:241"},
+    {"type": "success", "text": "Your choices are saved. You can change them in Settings > OpenPanel > Privacy.", "from": "module_usage.go:166"},
+    {"type": "error", "text": "Your choice could not be saved. Try again or change it in Settings > OpenPanel > Privacy.", "from": "module_usage.go:176"},
+    {"type": "success", "text": "Nothing will be shared. You can turn it on again in Settings > OpenPanel > Privacy.", "from": "module_usage.go:184"},
+    {"type": "info", "text": "OpenAdmin is now disabled and all further actions need to be performed via terminal.", "from": "security_toggles.go:41"},
+    {"type": "error", "text": "Use a password of 6 to 30 characters, without apostrophes.", "from": "server_utils.go:215"},
+    {"type": "error", "text": "Couldn't change the root password: exit status 1", "from": "server_utils.go:221"},
+    {"type": "success", "text": "Root password changed. Use it for SSH and the server console from now on.", "from": "server_utils.go:228"},
+    {"type": "error", "text": "Password change verification failed. Run passwd -S root on the server to check whether the new password was set.", "from": "server_utils.go:230"},
+    {"type": "error", "text": "Could not save that, try again.", "from": "_upgrade_notice.html:21"}
+  ],
+  "/services/limits": [
+    {"type": "error", "text": "Environment file not found.", "from": "limits.go:140"},
+    {"type": "error", "text": "Failed to update limits: exit status 1", "from": "limits.go:180"},
+    {"type": "error", "text": "Unknown service.", "from": "limits_apply.go:365"},
+    {"type": "error", "text": "Failed to restart mysql: exit status 1", "from": "limits_apply.go:372"},
+    {"type": "error", "text": "Failed to restart mysql: mysql restarted with the new limits.", "from": "limits_apply.go:372"},
+    {"type": "success", "text": "mysql restarted with the new limits.", "from": "limits_apply.go:378"},
+    {"type": "success", "text": "New limits saved successfully! Applied right away to: mysql, caddy. Restart to apply: openpanel.", "from": "limits_apply.go"}
+  ],
+  "/services/logs": [
+    {"type": "error", "text": "Invalid JSON data: exit status 1", "from": "logs.go:210"},
+    {"type": "error", "text": "Error saving the file: exit status 1. Please edit via terminal: /etc/openpanel/openadmin/config/log_paths.json", "from": "logs.go:221"},
+    {"type": "success", "text": "Config file updated successfully.", "from": "logs.go:223"},
+    {"type": "error", "text": "Error: Invalid JSON format in config file.", "from": "logs.go:230"},
+    {"type": "error", "text": "Error downloading log file.", "from": "services_logs.js:125"},
+    {"type": "success", "text": "Log file /var/log/openpanel/admin/access.log emptied.", "from": "logs.go"},
+    {"type": "error", "text": "Failed to reach the server.", "from": "services_logs.js:140"},
+    {"type": "error", "text": "Invalid JSON: Unexpected token } in JSON at position 214", "from": "services_edit_logs.html:54"}
+  ],
+  "/server/migrate": [
+    {"type": "error", "text": "All fields are required.", "from": "migrate.go:74"},
+    {"type": "success", "text": "Migration process started.", "from": "migrate.go:84"},
+    {"type": "success", "text": "Migration finished.", "from": "server_migrate.html:48"},
+    {"type": "error", "text": "Unable to fetch migration status.", "from": "server_migrate.html:54"}
+  ],
+  "/settings/notifications": [
+    {"type": "success", "text": "Settings updated successfully.", "from": "notification_settings.go:522"},
+    {"type": "error", "text": "Emails waiting must be between 0 and 100000.", "from": "notification_settings.go"},
+    {"type": "error", "text": "Invalid services value, use service names like panel,admin,caddy.", "from": "notification_settings.go"}
+  ],
+  "/notifications": [
+    {"type": "error", "text": "Invalid pause duration.", "from": "notifications.go:802"},
+    {"type": "error", "text": "Error pausing notifications.", "from": "notifications.go:808"},
+    {"type": "success", "text": "Notifications paused.", "from": "notifications.go:810"},
+    {"type": "success", "text": "Notifications resumed.", "from": "notifications.go:818"},
+    {"type": "error", "text": "Invalid snooze duration.", "from": "notifications.go:844"},
+    {"type": "error", "text": "Error snoozing this alert.", "from": "notifications.go:850"},
+    {"type": "success", "text": "This alert type is snoozed.", "from": "notifications.go:852"},
+    {"type": "success", "text": "Alert unsnoozed.", "from": "notifications.go:897"}
+  ],
+  "/settings/modules": [
+    {"type": "error", "text": "Error: plugin not found in the plugin list.", "from": "panel_plugins.go:225"},
+    {"type": "error", "text": "Error: example-plugin is the name of a built-in module.", "from": "panel_plugins.go:227"},
+    {"type": "error", "text": "Plugin example-plugin is already installed.", "from": "panel_plugins.go:230"},
+    {"type": "error", "text": "Error installing plugin example-plugin: exit status 1", "from": "panel_plugins.go:235"},
+    {"type": "success", "text": "Plugin example-plugin installed, turn it on and save to use it.", "from": "panel_plugins.go:238"},
+    {"type": "error", "text": "Error: plugin not found.", "from": "panel_plugins.go:248"},
+    {"type": "info", "text": "Plugin example-plugin is up to date.", "from": "panel_plugins.go:259"},
+    {"type": "error", "text": "Error updating plugin example-plugin: exit status 1", "from": "panel_plugins.go:264"},
+    {"type": "success", "text": "Plugin example-plugin updated to 2.1.1.", "from": "panel_plugins.go:268"},
+    {"type": "error", "text": "Error removing plugin example-plugin: exit status 1", "from": "panel_plugins.go:281"},
+    {"type": "error", "text": "Plugin example-plugin was removed but is still in enabled_modules: exit status 1", "from": "panel_plugins.go:285"},
+    {"type": "success", "text": "Plugin example-plugin uninstalled.", "from": "panel_plugins.go:289"}
+  ],
+  "/settings/open-panel": [
+    {"type": "error", "text": "Error saving the theme colours: exit status 1", "from": "panel_theme_settings.go:457"},
+    {"type": "success", "text": "Theme colours saved", "from": "panel_theme_settings.go:468"},
+    {"type": "success", "text": "Theme colours reset to the defaults", "from": "panel_theme_settings.go:468"},
+    {"type": "error", "text": "Error: theme not found in the theme list.", "from": "panel_themes.go:298"},
+    {"type": "error", "text": "Theme midnight is already installed.", "from": "panel_themes.go:300"},
+    {"type": "error", "text": "Error installing theme midnight: exit status 1", "from": "panel_themes.go:304"},
+    {"type": "success", "text": "Theme midnight installed, select it and save to use it.", "from": "panel_themes.go:308"},
+    {"type": "error", "text": "Error: theme not found.", "from": "panel_themes.go:507"},
+    {"type": "error", "text": "Error removing theme midnight: exit status 1", "from": "panel_themes.go:512"},
+    {"type": "error", "text": "Error: the theme was removed but template= still points at it, select Default and save.", "from": "panel_themes.go:530"},
+    {"type": "success", "text": "Theme midnight uninstalled.", "from": "panel_themes.go:539"},
+    {"type": "info", "text": "Theme midnight is up to date.", "from": "panel_themes.go:560"},
+    {"type": "error", "text": "Error updating theme midnight: exit status 1", "from": "panel_themes.go:565"},
+    {"type": "success", "text": "Theme midnight updated to 2.1.1.", "from": "panel_themes.go:570"},
+    {"type": "success", "text": "Configuration saved successfully.", "from": "openpanel_settings.go"},
+    {"type": "error", "text": "Error saving configuration file.", "from": "openpanel_settings.go"},
+    {"type": "error", "text": "logo.png is 2.4 MB, the most is 1 MB.", "from": "settings_openpanel.html:89"}
+  ],
+  "/security/passkeys": [
+    {"type": "success", "text": "Passkey added.", "from": "passkeys.go:202"},
+    {"type": "error", "text": "Error: Invalid passkey or name.", "from": "passkeys.go:217"},
+    {"type": "success", "text": "Passkey renamed.", "from": "passkeys.go:228"},
+    {"type": "error", "text": "Error: Invalid passkey.", "from": "passkeys.go:238"},
+    {"type": "error", "text": "Error: could not delete passkey: exit status 1", "from": "passkeys.go:244"},
+    {"type": "success", "text": "Passkey removed.", "from": "passkeys.go:249"}
+  ],
+  "/settings/php": [
+    {"type": "success", "text": "PHP options saved successfully!", "from": "php.go:120"},
+    {"type": "success", "text": "8.3 INI file saved successfully!", "from": "php.go:130"},
+    {"type": "error", "text": "Snuffleupagus rules not saved, they have a mistake.", "from": "php_snuffleupagus.go:114"},
+    {"type": "success", "text": "Snuffleupagus server rules saved, PHP is reloading for accounts in Block mode.", "from": "php_snuffleupagus.go:118"},
+    {"type": "warning", "text": "Because of these rules Snuffleupagus checks every PHP function call for every account in Block mode, which made WordPress about 2x slower in our tests: rule 12, rule 31", "from": "php_snuffleupagus.go:120"}
+  ],
+  "/plans": [
+    {"type": "success", "text": "Plan created successfully.", "from": "plans.go:314"},
+    {"type": "error", "text": "You can't delete plan starter, you can only delete plans you created, and only while no other owner's accounts use them.", "from": "plans.go:329"},
+    {"type": "success", "text": "Plan deleted successfully.", "from": "plans.go:336"},
+    {"type": "error", "text": "Error deleting plan: starter", "from": "plans.go:338"},
+    {"type": "error", "text": "Plan not found.", "from": "plans.go:353"},
+    {"type": "error", "text": "You can't edit this plan, you can only edit plans you created, and only while no other owner's accounts use them.", "from": "plans.go:360"},
+    {"type": "error", "text": "Error: Reseller package 'testinguser' does not exist.", "from": "reseller_plans.go:249"}
+  ],
+  "/server/processes": [
+    {"type": "error", "text": "Error killing process: exit status 1", "from": "process_manager.go:301"},
+    {"type": "success", "text": "Process with PID 2714135 killed successfully", "from": "process_manager.go:303"},
+    {"type": "error", "text": "Invalid action: example", "from": "process_manager.go:308"}
+  ],
+  "/plans/resellers": [
+    {"type": "success", "text": "Unknown action.", "from": "reseller_plans.go:215"},
+    {"type": "error", "text": "Error: Unknown action.", "from": "reseller_plans.go:217"}
+  ],
+  "/resellers": [
+    {"type": "error", "text": "Error: Missing required fields.", "from": "resellers.go:148"},
+    {"type": "error", "text": "Error: exit status 1", "from": "resellers.go:177"},
+    {"type": "error", "text": "Error: Cannot disable resellers while 3 reseller account(s) still exist. Delete them first.", "from": "resellers.go:181"},
+    {"type": "error", "text": "Error: Failed to save setting: exit status 1", "from": "resellers.go:195"},
+    {"type": "success", "text": "Resellers disabled.", "from": "resellers.go:198"},
+    {"type": "success", "text": "Resellers enabled. You can now create reseller accounts.", "from": "resellers.go:198"},
+    {"type": "error", "text": "Error: invalid action, only 'rename', 'update' and 'password' are permitted.", "from": "resellers.go:349"},
+    {"type": "error", "text": "Error: Administrator users cannot be edited!", "from": "resellers.go:361"},
+    {"type": "error", "text": "Error: Reseller testinguser does not exist!", "from": "resellers.go:361"}
+  ],
+  "/security/center": [
+    {"type": "success", "text": "Real-time scanning could not be changed: exit status 1", "from": "security_center_recheck.go:352"}
+  ],
+  "/security/basic_auth": [
+    {"type": "error", "text": "Failed to write config: exit status 1", "from": "security_toggles.go:100"},
+    {"type": "success", "text": "Basic_auth settings for OpenAdmin edited successfully.", "from": "security_toggles.go:106"}
+  ],
+  "/security/blacklist-useragents": [
+    {"type": "warning", "text": "Blacklist file not found. A new one will be created on save.", "from": "security_toggles.go:140"},
+    {"type": "info", "text": "Saved blacklisted useragents.", "from": "security_toggles.go:164"}
+  ],
+  "/server/timezone": [
+    {"type": "success", "text": "Timezone changed to Europe/Belgrade. Restart admin and cron (systemctl restart admin cron) so they use it too.", "from": "server_utils.go:164"}
+  ],
+  "/services": [
+    {"type": "error", "text": "Invalid action, please use one of: 'start', 'stop' or 'restart'.", "from": "services.go:558"},
+    {"type": "error", "text": "Invalid type, please set: 'system' or 'docker' as type.", "from": "services.go:560"},
+    {"type": "error", "text": "Invalid action: example", "from": "services.go:783"},
+    {"type": "error", "text": "Invalid service: mysql", "from": "services.go:788"},
+    {"type": "success", "text": "Mysql restarted successfully", "from": "services.go:795"},
+    {"type": "loading", "text": "Restarting MySQL…", "from": "services_status.html:90"},
+    {"type": "loading", "text": "Stopping MySQL…", "from": "services_status.html:90"},
+    {"type": "loading", "text": "Starting MySQL…", "from": "services_status.html:90"},
+    {"type": "success", "text": "Service 'MySQL' restarted successfully.", "from": "services.go"},
+    {"type": "error", "text": "Failed to restart service 'MySQL'.", "from": "services.go:430", "details": "Error: unable to start container \"openpanel_mysql\"\npodman: exit status 125\nport 3306 is already in use by another process"},
+    {"type": "error", "text": "Failed to reach the server.", "from": "services_status.html:97"},
+    {"type": "error", "text": "This is taking longer than expected. Please refresh the page to check status.", "from": "services_status.html:113"},
+    {"type": "error", "text": "No action was recorded for this service. Please refresh and try again.", "from": "services.go:592"},
+    {"type": "loading", "text": "OpenAdmin is restarting, please wait…", "from": "services_status.html:45"},
+    {"type": "success", "text": "OpenAdmin has been restarted.", "from": "services_status.html:66"},
+    {"type": "error", "text": "OpenAdmin did not come back online in time. Please refresh the page manually.", "from": "services_status.html:74"},
+    {"type": "loading", "text": "Restarting on 3 servers…", "from": "services_status.html:469"},
+    {"type": "success", "text": "Restarted on all 3 servers.", "from": "services_status.html:479"}
+  ],
+  "/services/edit": [
+    {"type": "error", "text": "Invalid JSON data: exit status 1", "from": "services.go:643"},
+    {"type": "error", "text": "Error saving the file: exit status 1. Please edit via terminal: /etc/openpanel/openadmin/config/services.json", "from": "services.go:649"},
+    {"type": "success", "text": "Config file updated successfully.", "from": "services.go:651"},
+    {"type": "error", "text": "Error: Invalid JSON format in config file.", "from": "services.go:658"},
+    {"type": "error", "text": "Invalid JSON: Unexpected token } in JSON at position 214", "from": "services_edit.html:54"}
+  ],
+  "/security/smtp-restrictions": [
+    {"type": "error", "text": "Select a valid account.", "from": "smtp_restrictions.go:123"},
+    {"type": "error", "text": "Could not change the SMTP restrictions.", "from": "smtp_restrictions.go:145"},
+    {"type": "success", "text": "SMTP restrictions enabled. User accounts can no longer connect to remote mail servers on port 25.", "from": "smtp_restrictions.go:147"},
+    {"type": "success", "text": "SMTP restrictions disabled.", "from": "smtp_restrictions.go:147"},
+    {"type": "success", "text": "Account testinguser can now connect to port 25.", "from": "smtp_restrictions.go:147"},
+    {"type": "success", "text": "Account testinguser was removed from the allowed accounts.", "from": "smtp_restrictions.go:147"}
+  ],
+  "/server/ssh": [
+    {"type": "success", "text": "SSH service has been restarted.", "from": "ssh.go:288"},
+    {"type": "error", "text": "Failed to update SSH configuration: exit status 1", "from": "ssh.go:293"},
+    {"type": "success", "text": "SSH configuration updated and service restarted.", "from": "ssh.go:295"},
+    {"type": "error", "text": "Failed to add SSH key: exit status 1", "from": "ssh.go:303"},
+    {"type": "success", "text": "New SSH key added.", "from": "ssh.go:305"},
+    {"type": "error", "text": "Failed to remove SSH key: exit status 1", "from": "ssh.go:313"},
+    {"type": "success", "text": "SSH key removed.", "from": "ssh.go:315"},
+    {"type": "error", "text": "Failed to update SSH settings: exit status 1", "from": "ssh.go:328"},
+    {"type": "success", "text": "SSH settings updated.", "from": "ssh.go:330"}
+  ],
+  "/users/{user}": [
+    {"type": "error", "text": "User 'testinguser' is suspended, unsuspend the account first.", "from": "suspended_guard.go:212"},
+    {"type": "error", "text": "Error: User testinguser not found", "from": "user_account_settings.go:98"},
+    {"type": "error", "text": "Error: Unknown field: example", "from": "user_account_settings.go:118"},
+    {"type": "error", "text": "Error: exit status 1", "from": "user_account_settings.go:124"},
+    {"type": "info", "text": "User 'testinguser' suspended successfully", "from": "users.go:1128"},
+    {"type": "error", "text": "Error suspending user testinguser: another action is running for this user.", "from": "users.go:1130"},
+    {"type": "info", "text": "User 'testinguser' unsuspended successfully", "from": "users.go:1142"},
+    {"type": "error", "text": "Error unsuspending user testinguser: another action is running for this user.", "from": "users.go:1144"},
+    {"type": "info", "text": "User 'testinguser' deleted successfully", "from": "users.go:1154"},
+    {"type": "error", "text": "Error deleting user testinguser: another action is running for this user.", "from": "users.go:1156"},
+    {"type": "success", "text": "Permissions for 'testinguser' updated successfully", "from": "users.go:1194"},
+    {"type": "success", "text": "Permissions for 'testinguser' reset to plan defaults", "from": "users.go:1211"},
+    {"type": "error", "text": "Invalid user action, valid options are: edit, suspend, unsuspend, delete, permissions, permissions_reset", "from": "users.go:1216"},
+    {"type": "success", "text": "Container 'mysql' restarted successfully.", "from": "users_containers.go:642"},
+    {"type": "error", "text": "Error changing plan for user testinguser: exit status 1", "from": "users_edit.go:63"},
+    {"type": "info", "text": "No data provided to change", "from": "users_edit.go:157"},
+    {"type": "success", "text": "User 'testinguser' updated successfully: email address, plan", "from": "users_edit.go:159"},
+    {"type": "error", "text": "Failed to remove /etc/systemd/system/user-1001.slice.d/50-tasks.conf: exit status 1", "from": "users_tasks.go:241"},
+    {"type": "error", "text": "The process limit has to be a whole number from 1 to 4194304, or 0 to use the plan's default.", "from": "users_tasks.go:249"},
+    {"type": "error", "text": "Failed to write /etc/systemd/system/user-1001.slice.d/50-tasks.conf: exit status 1", "from": "users_tasks.go:255"},
+    {"type": "error", "text": "Process limit for testinguser follows the plan's RAM again. Applying it failed: /home/testinguser not found", "from": "users_tasks.go:269"},
+    {"type": "error", "text": "Process limit for testinguser set to 12. Applying it failed: /home/testinguser not found", "from": "users_tasks.go:269"},
+    {"type": "error", "text": "Process limit for testinguser follows the plan's RAM again. Applying it failed: exit status 1", "from": "users_tasks.go:271"},
+    {"type": "error", "text": "Process limit for testinguser set to 12. Applying it failed: exit status 1", "from": "users_tasks.go:271"},
+    {"type": "success", "text": "Process limit for testinguser follows the plan's RAM again.", "from": "users_tasks.go:273"},
+    {"type": "success", "text": "Process limit for testinguser set to 12.", "from": "users_tasks.go:273"},
+    {"type": "error", "text": "Failed to put the plan's CPU limit back: exit status 1", "from": "users_tasks.go:350"},
+    {"type": "success", "text": "CPU limit for testinguser follows the plan again.", "from": "users_tasks.go:352"},
+    {"type": "error", "text": "CPU has to be a number above 0, or 0 to use the plan's limit.", "from": "users_tasks.go:359"},
+    {"type": "error", "text": "Error: /home/testinguser not found", "from": "users_tasks.go:365"},
+    {"type": "error", "text": "Failed to set the CPU limit: exit status 1", "from": "users_tasks.go:379"},
+    {"type": "success", "text": "CPU limit for testinguser set to 2 cores.", "from": "users_tasks.go:381"},
+    {"type": "success", "text": "Memory limit for testinguser set to 2 GB.", "from": "users_tasks.go:381"},
+    {"type": "success", "text": "Default PHP version updated to 8.3", "from": "user_detail.html:975"},
+    {"type": "error", "text": "Failed to update default PHP version", "from": "user_detail.html:977"},
+    {"type": "info", "text": "Custom message for user testinguser saved successfully.", "from": "user_detail.html:1081"},
+    {"type": "info", "text": "Custom message for user testinguser deleted successfully.", "from": "user_detail.html:1081"},
+    {"type": "error", "text": "Error saving custom message for user.", "from": "user_detail.html:1088"},
+    {"type": "success", "text": "Note saved.", "from": "user_detail.html:1141"},
+    {"type": "success", "text": "Note removed.", "from": "user_detail.html:1141"},
+    {"type": "error", "text": "Failed to save the note.", "from": "user_detail.html:1139"},
+    {"type": "success", "text": "Saved mysql, restart it to apply the changes.", "from": "user_detail.html:1609"},
+    {"type": "info", "text": "Nothing changed.", "from": "user_detail.html:1608"},
+    {"type": "error", "text": "Failed to load the service.", "from": "user_detail.html:1580"},
+    {"type": "loading", "text": "Restarting mysql…", "from": "user_detail.html:1683"},
+    {"type": "error", "text": "Failed to restart mysql.", "from": "user_detail.html:1694"},
+    {"type": "success", "text": "Max RAM for container mysql set to 1.0G", "from": "users_containers.go:520"},
+    {"type": "warning", "text": "The RAM limit is saved, but mysql could not be restarted to use it: exit status 1", "from": "users_containers.go:511"},
+    {"type": "error", "text": "Invalid RAM limit 'abc'.", "from": "users_containers.go:441"},
+    {"type": "error", "text": "Command failed with error.", "from": "users_containers.go:555", "details": "Error: unable to start container \"mysql\"\npodman: exit status 125"},
+    {"type": "success", "text": "Files saved.", "from": "user_detail.html:1758"},
+    {"type": "error", "text": "Can't save empty files. Restore the defaults first.", "from": "user_detail.html:1740"},
+    {"type": "error", "text": "Failed to save. Check console for details.", "from": "user_detail.html:1763"},
+    {"type": "success", "text": "Backup started. It shows up in the list below when it's done.", "from": "user_detail.html:2625"},
+    {"type": "error", "text": "Failed to start backup.", "from": "user_detail.html:2624"},
+    {"type": "success", "text": "Backup deleted.", "from": "user_detail.html:2640"},
+    {"type": "error", "text": "Failed to delete backup.", "from": "user_detail.html:2639"},
+    {"type": "error", "text": "Failed to reach the server.", "from": "user_detail.html:1143"}
+  ],
+  "/security/2fa": [
+    {"type": "error", "text": "Error: 2FA setup session expired, please try again.", "from": "twofa.go:104"},
+    {"type": "error", "text": "Error: Invalid authentication code. Please try again.", "from": "twofa.go:113"},
+    {"type": "error", "text": "Error: Could not enable two-factor authentication.", "from": "twofa.go:119"},
+    {"type": "success", "text": "Two-factor authentication has been enabled.", "from": "twofa.go:126"},
+    {"type": "error", "text": "Error: Incorrect password.", "from": "twofa.go:140"},
+    {"type": "error", "text": "Error: Could not disable two-factor authentication.", "from": "twofa.go:146"},
+    {"type": "success", "text": "Two-factor authentication has been disabled.", "from": "twofa.go:151"}
+  ],
+  "/settings/updates": [
+    {"type": "success", "text": "Downgraded to version 2.1.1 successfully.", "from": "updates.go:380"},
+    {"type": "error", "text": "Error: Failed to start the update process. Details: exit status 1", "from": "updates.go:443"},
+    {"type": "info", "text": "Update process started successfully. You can keep working in OpenAdmin. OpenPanel users can keep working too.", "from": "updates.go:445"},
+    {"type": "error", "text": "Invalid update preference selected.", "from": "updates.go:474"},
+    {"type": "success", "text": "Update preferences saved successfully.", "from": "updates.go:491"},
+    {"type": "error", "text": "Error downloading update log file.", "from": "services_update_logs.html:138"},
+    {"type": "error", "text": "Invalid version format provided. Use NNN or N.N or N.N.N", "from": "updates.go"},
+    {"type": "error", "text": "Version not provided", "from": "updates.go"}
+  ],
+  "/users": [
+    {"type": "error", "text": "Error: User testinguser not found", "from": "users.go:910"},
+    {"type": "success", "text": "Success, user testinguser was created successfully.", "from": "users_add.js:201"},
+    {"type": "error", "text": "Error, please check the log below the form.", "from": "users_add.js:208"},
+    {"type": "error", "text": "Select a plan before creating the user. If none are listed, create a plan first.", "from": "users_add.js:96"},
+    {"type": "success", "text": "Notes for user testinguser saved successfully.", "from": "users_all.js:168"},
+    {"type": "error", "text": "Error saving private note.", "from": "users_all.js:170"}
+  ],
+  "/security/waf/rules": [
+    {"type": "error", "text": "Hacker? No filename provided in the query parameters.", "from": "waf.go:60"},
+    {"type": "error", "text": "Hacker? Invalid file path", "from": "waf.go:67"},
+    {"type": "error", "text": "Hacker? Invalid file extension. Only .conf and .conf.disabled files are allowed.", "from": "waf.go:73"},
+    {"type": "error", "text": "Error: rule file REQUEST-901-INITIALIZATION.conf not found.", "from": "waf.go:80"},
+    {"type": "error", "text": "Rules set REQUEST-901-INITIALIZATION can't be disabled, all other rules depend on it and every request would be blocked.", "from": "waf.go:161"},
+    {"type": "success", "text": "Rules set disabled. Restart Caddy to apply changes.", "from": "waf.go:165"},
+    {"type": "success", "text": "Rules set enabled. Restart Caddy to apply changes.", "from": "waf.go:172"},
+    {"type": "error", "text": "Hacker! Invalid action.", "from": "waf.go:175"},
+    {"type": "error", "text": "rule_file is missing from the POST request.", "from": "waf.go:178"},
+    {"type": "error", "text": "Error: exit status 1", "from": "waf_manage.go:1020"},
+    {"type": "success", "text": "Server-wide rule exclusions saved.", "from": "waf_manage.go:1022"},
+    {"type": "success", "text": "Rule 942100 disabled on all domains.", "from": "waf_manage.go:1022"},
+    {"type": "success", "text": "Rule 942100 enabled again on all domains.", "from": "waf_manage.go:1022"},
+    {"type": "error", "text": "Error: no domain or user with WAF config found for ruby.tests.openpanel.org", "from": "waf_manage.go:1099"},
+    {"type": "error", "text": "Error: invalid WAF mode.", "from": "waf_manage.go:1139"},
+    {"type": "error", "text": "Error: invalid action.", "from": "waf_manage.go:1165"},
+    {"type": "error", "text": "Error: failed to update WAF for drupal.tests.openpanel.org", "from": "waf_manage.go:1196"},
+    {"type": "success", "text": "WAF settings saved for ruby.tests.openpanel.org.", "from": "waf_manage.go:1205"},
+    {"type": "success", "text": "WAF settings saved for all domains of this user.", "from": "waf_manage.go:1205"},
+    {"type": "success", "text": "WAF mode set to On for ruby.tests.openpanel.org.", "from": "waf_manage.go:1207"},
+    {"type": "success", "text": "WAF mode set to On for all domains of this user.", "from": "waf_manage.go:1207"},
+    {"type": "success", "text": "Rule 942100 disabled for ruby.tests.openpanel.org.", "from": "waf_manage.go:1209"},
+    {"type": "success", "text": "Rule 942100 disabled for all domains of this user.", "from": "waf_manage.go:1209"},
+    {"type": "success", "text": "Rule 942100 enabled again for ruby.tests.openpanel.org.", "from": "waf_manage.go:1211"},
+    {"type": "success", "text": "Rule 942100 enabled again for all domains of this user.", "from": "waf_manage.go:1211"}
+  ],
+  "/security/waf": [
+    {"type": "error", "text": "The module is already enabled; WAF will be enabled for any new domains.", "from": "waf.go:260"},
+    {"type": "error", "text": "Failed to change WAF status: exit status 1", "from": "waf.go:262"},
+    {"type": "error", "text": "The module is already disabled; WAF will not be enabled for any new domains.", "from": "waf.go:268"},
+    {"type": "success", "text": "New WAF rule updates are available.", "from": "waf.go:366"},
+    {"type": "success", "text": "WAF rules are up to date.", "from": "waf.go:368"},
+    {"type": "error", "text": "Error: unknown app profile.", "from": "waf.go:391"},
+    {"type": "error", "text": "Error: exit status 1", "from": "waf.go:408"},
+    {"type": "success", "text": "OWASP CRS and app profiles updated.", "from": "waf.go:410"},
+    {"type": "success", "text": "OpenPanel Rule Set is up to date.", "from": "waf.go:410"},
+    {"type": "success", "text": "OpenPanel Rule Set is on.", "from": "waf.go:410"},
+    {"type": "success", "text": "OpenPanel Rule Set is off.", "from": "waf.go:410"},
+    {"type": "success", "text": "Missing app profiles downloaded.", "from": "waf.go:410"},
+    {"type": "success", "text": "App profile 8.3 downloaded again.", "from": "waf.go:410"}
+  ],
+  "/security/waf/logs": [
+    {"type": "error", "text": "Error: no domain or user with WAF logs found for ruby.tests.openpanel.org", "from": "waf_manage.go:1239"},
+    {"type": "error", "text": "Error: invalid action.", "from": "waf_manage.go:1249"},
+    {"type": "error", "text": "Error: failed to clear WAF logs for drupal.tests.openpanel.org", "from": "waf_manage.go:1260"},
+    {"type": "success", "text": "WAF logs cleared for ruby.tests.openpanel.org.", "from": "waf_manage.go:1262"}
+  ],
+  "/websites": [
+    {"type": "error", "text": "User \"testinguser\" does not exist.", "from": "websites.go:690"},
+    {"type": "error", "text": "User \"-all\" does not exist.", "from": "websites.go:690"},
+    {"type": "error", "text": "Failed to start the scan: exit status 1", "from": "websites.go:696"},
+    {"type": "info", "text": "Scanning all users for websites, new sites show up here once it finishes.", "from": "websites.go:698"},
+    {"type": "info", "text": "Scanning testinguser's files for websites, new sites show up here once it finishes.", "from": "websites.go:700"},
+    {"type": "info", "text": "Scanning -all's files for websites, new sites show up here once it finishes.", "from": "websites.go:700"},
+    {"type": "error", "text": "Website not found.", "from": "websites.go:710"},
+    {"type": "error", "text": "Failed to detach wp.tests.openpanel.org: exit status 1", "from": "websites.go:716"},
+    {"type": "success", "text": "wp.tests.openpanel.org detached from Site Manager, its files and database are kept.", "from": "websites.go:719"},
+    {"type": "error", "text": "This check is turned off in Settings > OpenPanel > Privacy.", "from": "websites.go:738"},
+    {"type": "error", "text": "Vulnerability scans are only available for WordPress sites.", "from": "websites.go:748"},
+    {"type": "error", "text": "Failed to start the PageSpeed check for wp.tests.openpanel.org: exit status 1", "from": "websites.go:760"},
+    {"type": "error", "text": "Failed to start the Vulnerability scan for wp.tests.openpanel.org: exit status 1", "from": "websites.go:760"},
+    {"type": "info", "text": "PageSpeed check started for wp.tests.openpanel.org, refresh in a minute to see the results.", "from": "websites.go:763"},
+    {"type": "info", "text": "Vulnerability scan started for wp.tests.openpanel.org, refresh in a minute to see the results.", "from": "websites.go:763"},
+    {"type": "success", "text": "Pulled 2 repositories on wp.tests.openpanel.org.", "from": "websites_git.go:256"},
+    {"type": "error", "text": "Only WordPress sites can be updated here.", "from": "websites_update.go:76"},
+    {"type": "error", "text": "wp.tests.openpanel.org is already being updated.", "from": "websites_update.go:78"},
+    {"type": "info", "text": "Updating WordPress on wp.tests.openpanel.org, the new version shows in the list when it's done.", "from": "websites_update.go:81"},
+    {"type": "error", "text": "The Git module is not enabled.", "from": "websites_git.go"},
+    {"type": "error", "text": "Auto-login is only available for WordPress sites.", "from": "websites_wplogin.go"}
+  ],
+  "/services/podman": [
+    {"type": "loading", "text": "Pulling docker.io/library/mysql:8.0…", "from": "server_podman.html:38"},
+    {"type": "loading", "text": "Deleting docker.io/library/mysql:8.0…", "from": "server_podman.html:38"},
+    {"type": "loading", "text": "Checking docker.io/library/mysql:8.0 for updates…", "from": "server_podman.html:103"},
+    {"type": "info", "text": "docker.io/library/mysql:8.0 is out of date -- update available.", "from": "server_podman.html:112"},
+    {"type": "success", "text": "docker.io/library/mysql:8.0 is up to date.", "from": "server_podman.html:112"},
+    {"type": "error", "text": "Failed to check docker.io/library/mysql:8.0: exit status 1", "from": "server_podman.html:109"},
+    {"type": "loading", "text": "Checking images for updates (4/19: mysql:8.0)…", "from": "server_podman.html:154"},
+    {"type": "loading", "text": "Checking images for vulnerabilities (4/19: mysql:8.0)…", "from": "server_podman.html:154"},
+    {"type": "loading", "text": "Removing unused images…", "from": "server_podman.html:177"},
+    {"type": "loading", "text": "Downloading missing stack images…", "from": "server_podman.html:177"},
+    {"type": "success", "text": "Pulled 6/6 images.", "from": "podman.go:1456"},
+    {"type": "success", "text": "Removed 3/3 unused images.", "from": "podman.go:1458"},
+    {"type": "success", "text": "Checked 19/19 images -- 2 update(s) available.", "from": "podman.go:1460"},
+    {"type": "success", "text": "Checked 19/19 images -- 5 image(s) have known HIGH/CRITICAL vulnerabilities.", "from": "podman.go:1462"},
+    {"type": "info", "text": "Nothing to do.", "from": "server_podman.html:134"},
+    {"type": "error", "text": "Failed to install Trivy: exit status 1", "from": "podman.go:1373"},
+    {"type": "error", "text": "Failed to reach the server.", "from": "server_podman.html:47"}
+  ],
+  "/server/swap": [
+    {"type": "loading", "text": "Clearing swap…", "from": "server_swap.html:34"},
+    {"type": "error", "text": "Enter a swap size of at least 0.125 GB.", "from": "server_swap.html:93"},
+    {"type": "error", "text": "Not enough disk space, the most this server can take is 32 GB.", "from": "server_swap.html:97"},
+    {"type": "info", "text": "Swap is already 4 GB.", "from": "server_swap.html:101"},
+    {"type": "error", "text": "Not enough free RAM to rebuild the swap file, what is in it has to fit back into RAM first.", "from": "server_swap.html:106"}
+  ],
+  "/server/reboot": [
+    {"type": "error", "text": "Server is not running or OpenAdmin is unavailable.", "from": "settings_reboot.html:51"},
+    {"type": "success", "text": "Server rebooted successfully.", "from": "settings_reboot.html:72"}
+  ],
+  "/emails/queue": [
+    {"type": "error", "text": "Unknown error", "from": "emails_queue.html:53"}
+  ]
+}
