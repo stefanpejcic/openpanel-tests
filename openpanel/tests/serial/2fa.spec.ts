@@ -62,6 +62,16 @@ test('QR code can be scanned in light and dark mode', async ({ page }) => {
   }
 });
 
+// OpenPanel#1533: the dashboard kept offering Enable 2FA with 2FA on. The bug needs an account without the ftp feature,
+// the test account has every feature, so this checks the card but passes on 2.1.2 too
+async function expectDashboardTwofa(page: Page, enabled: boolean) {
+  await page.goto('/dashboard?view=overview');
+  const card = page.locator('#dashboard_twofa');
+  await expect(card.locator('#dashboard_twofa_content b')).toHaveText(enabled ? 'enabled' : 'disabled');
+  await expect(card.getByRole('button', { name: 'Click to disable 2FA' })).toHaveCount(enabled ? 1 : 0);
+  await expect(card.getByRole('button', { name: 'Enable 2FA', exact: true })).toHaveCount(enabled ? 0 : 1);
+}
+
 // ENABLE
 test('enable 2FA', async ({ page }) => {
   await page.goto(`/account/2fa`);
@@ -73,6 +83,9 @@ test('enable 2FA', async ({ page }) => {
   }
   await expect(page.locator('#twofa_code')).not.toBeVisible();
   await expect(page.getByText('2FA is currently disabled')).toBeVisible();
+  // the panel caches the status, so the dashboard is opened before the change too
+  await expectDashboardTwofa(page, false);
+  await page.goto(`/account/2fa`);
   await page.click('button:has-text("Click to enable 2FA")');
   await page.click('#showLink');
   const secretEl = page.locator('#initiallyhiddencode');
@@ -94,10 +107,7 @@ test('enable 2FA', async ({ page }) => {
   await page.getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByText('2FA is currently enabled')).toBeVisible();
   // VERIFY dashboard shows 2FA enabled
-  await page.goto(`/dashboard?view=overview`);
-  const dashboardTwofa = page.locator('#dashboard_twofa_content');
-  await expect(dashboardTwofa).toBeVisible();
-  await expect(dashboardTwofa.locator('b')).toHaveText('enabled');
+  await expectDashboardTwofa(page, true);
   // TEST with incorrect
   await page.goto(`/login`);
   await page.getByRole('textbox', { name: 'Username' }).fill(USERNAME!);
@@ -126,10 +136,7 @@ test('disable 2FA', async ({ page }) => {
   await confirmDialog(page);
   await expect(page.getByText('2FA is currently disabled')).toBeVisible();
   // VERIFY dashboard shows 2FA disabled
-  await page.goto(`/dashboard?view=overview`);
-  const dashboardTwofa = page.locator('#dashboard_twofa_content');
-  await expect(dashboardTwofa).toBeVisible();
-  await expect(dashboardTwofa.locator('b')).toHaveText('disabled');
+  await expectDashboardTwofa(page, false);
   await page.goto(`/login`);
   await page.getByRole('textbox', { name: 'Username' }).fill(USERNAME!);
   await page.getByRole('textbox', { name: 'Password' }).fill(PASSWORD!);
