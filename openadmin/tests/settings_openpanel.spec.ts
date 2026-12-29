@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import {
   PANEL_USER, type Snapshot,
-  snapshotOpenpanelSettings, restoreOpenpanelSettings, changeOpenpanelSettings, setOpenpanelFields, saveOpenpanelSettings,
+  snapshotOpenpanelSettings, restoreOpenpanelSettings, changeOpenpanelSettings, setOpenpanelFields, saveOpenpanelSettings, deleteWpProfiles,
   waitForPanelReload, openUserPanel, openUserPanelLoggedOut, userPanelOrigin, withAdminPage, userExists,
 } from '../op-settings';
 
@@ -405,6 +405,12 @@ test.describe('users, databases and security', () => {
 test.describe('WordPress', () => {
   const profile = `PW Profile ${stamp}`;
   const slug = `pw-profile-${stamp}`;
+
+  // a failed test restarts the worker with another stamp, so everything with the test prefix goes, older runs included
+  test.afterAll(async ({ browser }, testInfo) => {
+    test.setTimeout(240_000);
+    await withAdminPage(browser, testInfo, page => deleteWpProfiles(page, 'pw-profile-'));
+  });
 
   test('default sets are saved', async ({ page }) => {
     await changeOpenpanelSettings(page, { wp_plugins: `hello-dolly\n# pw ${stamp}`, wp_themes: `astra\n# pw ${stamp}` });

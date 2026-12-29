@@ -30,6 +30,34 @@ export async function restoreOpenpanelSettings(page: Page, snap: Snapshot) {
   expect(status, 'restoring the OpenPanel settings').toBe(200);
 }
 
+// deletes the WordPress profiles whose slug starts with the prefix, the snapshot leaves profiles out so it can't do it
+export async function deleteWpProfiles(page: Page, prefix: string) {
+  const slugs = async () => {
+    await page.goto('/settings/open-panel');
+    await expect(page.locator('h2#wordpress')).toBeVisible();
+    return page.locator(`[name^="wp_profile_name__${prefix}"]`).evaluateAll(els => els.map(e => (e as HTMLInputElement).name.replace('wp_profile_name__', '')));
+  };
+  const found = await slugs();
+  if (found.length) {
+    // a delete saves the whole page too, so the current values go with it
+    const snap = await snapshotOpenpanelSettings(page);
+    const failed = await page.evaluate(async ([entries, list]) => {
+      const csrf = (document.querySelector('input[name=csrf_token]') as HTMLInputElement).value;
+      const bad: string[] = [];
+      for (const slug of list as string[]) {
+        const body = new URLSearchParams(entries as [string, string][]);
+        body.set('csrf_token', csrf);
+        body.set('delete_wp_profile', slug);
+        const r = await fetch('/settings/open-panel', { method: 'POST', body });
+        if (!r.ok) bad.push(`${slug}: ${r.status}`);
+      }
+      return bad;
+    }, [snap, found] as const);
+    expect(failed, 'deleting WordPress profiles').toEqual([]);
+  }
+  expect(await slugs(), 'WordPress profiles left behind').toEqual([]);
+}
+
 // sets fields through the real inputs, booleans are the yes/no switches
 export async function setOpenpanelFields(page: Page, values: Record<string, string | boolean>) {
   for (const [name, value] of Object.entries(values)) {
