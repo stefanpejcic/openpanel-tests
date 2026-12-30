@@ -504,6 +504,32 @@ test('subdomain records in the zone of the parent domain', async ({ page }) => {
   console.log('subdomain records are gone with the subdomain');
 });
 
+// the delete page asks for the subdomain to go first, bulk delete used to skip that check
+test('bulk delete keeps a domain that still has a subdomain', async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  const parent = `bulk-${Date.now()}.tests.openpanel.org`;
+  const sub = `blog.${parent}`;
+  // straight to the endpoint, what the bulk bar sends
+  const bulkDelete = (items: string[]) => page.evaluate(async items => {
+    const res = await fetch('/domains/bulk', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': (window as any).csrf_token }, body: JSON.stringify({ action: 'delete', value: '', items }) });
+    return (await res.json()).results as { item: string; ok: boolean; message: string }[];
+  }, items);
+
+  await withLock('domains', async () => {
+    for (const name of [parent, sub]) await addDomain(page, name);
+    await page.goto('/domains');
+    const [refused] = await bulkDelete([parent]);
+    expect(refused.ok).toBe(false);
+    expect(refused.message).toContain('remove the subdomains first');
+    expect(await hasDomain(page, parent)).toBe(true);
+
+    // both selected, the order in the list doesn't matter
+    const both = await bulkDelete([parent, sub]);
+    expect(both.map(r => [r.item, r.ok])).toEqual([[sub, true], [parent, true]]);
+    expect(await hasDomain(page, parent)).toBe(false);
+  });
+});
+
 // DDNS
 test('dynamic dns record', async ({ page, context }) => {
   await page.goto(`/domains/dynamic-dns`);
