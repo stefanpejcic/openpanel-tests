@@ -32,6 +32,16 @@ test('lists show rows of the slave with a server column', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 2 })).toContainText(/across \d+ servers/);
 });
 
+test('row counter under a list counts the rows of every server', async ({ page }) => {
+  for (const path of ['/users', '/domains', '/plans']) {
+    await page.goto(path);
+    const rows = page.locator('tr.user-row');
+    await expect(rows.first()).toBeAttached();
+    const n = await rows.count();
+    await expect(page.getByText(/^\s*Showing/).last()).toHaveText(new RegExp(`Showing\\s+${n}\\s+of\\s+${n}`));
+  }
+});
+
 test('install command carries an invite', async ({ page }) => {
   await gotoPastIntro(page, '/server/cluster');
   await page.getByRole('button', { name: 'Generate install command' }).click();
