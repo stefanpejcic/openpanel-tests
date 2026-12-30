@@ -64,3 +64,22 @@ test('a bad snooze duration or line number is refused', async ({ page }) => {
     expect(res.status(), path).toBe(400);
   }
 });
+
+test('block IP takes only an IP the notification reported', async ({ page }) => {
+  await page.goto('/notifications');
+  const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
+  const headers = { Referer: page.url() };
+
+  // no such notification, nothing reaches the firewall
+  for (const line of ['0', '-1', '999999']) {
+    const res = await page.request.post(`/notifications/block_ip/${line}`, { form: { csrf_token: csrf, ip: '203.0.113.99' }, headers, maxRedirects: 0 });
+    expect(res.status(), line).toBe(400);
+  }
+
+  test.skip(await page.locator('article').count() === 0, 'no notifications');
+  // a private IP is refused whatever the notification is
+  const res = await page.request.post('/notifications/block_ip/1', { form: { csrf_token: csrf, ip: '10.0.0.5' }, headers, maxRedirects: 0 });
+  expect(res.status()).toBeLessThan(400);
+  await page.goto('/notifications');
+  await expect(page.getByText("This IP can't be blocked from here.").first()).toBeVisible();
+});
