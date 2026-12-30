@@ -166,6 +166,8 @@ test('create remote repository', async ({ page }) => {
   test.setTimeout(120_000);
   await openAddForm(page);
   await page.getByRole('button', { name: /Remote Git hosting/i }).click();
+  // from 2.1.3 the form opens on the GitHub account when one is connected
+  if (await page.locator('#via-github').count()) await page.getByRole('button', { name: 'Repository URL', exact: true }).click();
   await page.locator('#remote_url').fill(REMOTE_URL);
   await page.locator('#name').fill(REMOTE_REPO);
   await page.locator('#domain').selectOption(DOMAIN);

@@ -115,6 +115,9 @@ test('install the app from the repository', async ({ page }) => {
   await page.locator('#port').fill('3000');
   await page.locator('#domain_id').selectOption({ label: DOMAIN });
   await page.locator('#open_git_repo_field').click();
+  // from 2.1.3 the form opens on the GitHub account when one is connected
+  const byUrl = page.locator('#git_repo_field').getByRole('button', { name: 'Repository URL' });
+  if (await page.locator('#via-github').count()) await byUrl.click();
   await page.locator('#git_repo_url').fill(repoUrl);
   // leaving the field looks for a startup file and fills it in, so wait for that before setting ours
   await page.locator('#git_repo_url').blur();
