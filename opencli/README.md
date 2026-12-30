@@ -52,6 +52,18 @@ The accounts get a random name and are deleted at the end, no other account is c
 
 ---
 
+## Fix Permissions
+Run on openpanel test server, not on playwright server. Makes an OpenLiteSpeed and an Apache account, each with WordPress and three FTP users, and checks that after Fix Permissions, also with the web server stopped, PHP and the FTP users can still write and change each other's files:
+```
+bash opencli/fix_permissions.sh
+TEST_PLAN='Standard plan' bash opencli/fix_permissions.sh
+OPENCLI=/root/opencli-new bash opencli/fix_permissions.sh     # Fix Permissions from another opencli
+KEEP=1 bash opencli/fix_permissions.sh                        # leave the accounts, to look at them
+```
+The accounts get a random name and are deleted at the end, no other account is changed.
+
+---
+
 ## Restoring a changed archive
 Run on openpanel test server, not on playwright server. Restores archives that name another account's system user, folders outside the account, somebody else's ids or a link instead of `docker-data`, and checks that nothing outside the new account changes. Then restores a normal backup under another name:
 ```
