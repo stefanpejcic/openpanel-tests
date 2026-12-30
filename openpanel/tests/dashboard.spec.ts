@@ -191,104 +191,83 @@ test('overview/tools switch', async ({ page }) => {
   console.log('overview/tools switch working');
 });
 
-// SORTABLE
-test('icon sections drag&sort', async ({ page }) => {
+// TOOLS
+test('tools sections drag&sort', async ({ page }) => {
   await navigateToDashboardPage(page, 'tools');
+  const ids = () => page.locator('#dashboard-sortable-area > [data-id]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.id));
+  const before = await ids();
 
-  const sortable = page.locator('#dashboard-sortable-area');
-
-  const firstSection = sortable.locator('> [data-id]').nth(0);
-  const secondSection = sortable.locator('> [data-id]').nth(1);
-
-  const firstKey = await firstSection.getAttribute('data-id');
-  const secondKey = await secondSection.getAttribute('data-id');
-
-  expect(firstKey).toBeTruthy();
-  expect(secondKey).toBeTruthy();
-
-  const handle = page.locator(`#section-title-${firstKey}`);
-  const targetSection = page.locator(`#wrapper-${secondKey}`);
-
-  await expect(handle).toBeVisible();
-  await expect(targetSection).toBeVisible();
-
-  const handleBox = await handle.boundingBox();
-  const targetBox = await targetSection.boundingBox();
-
-  expect(handleBox).not.toBeNull();
-  expect(targetBox).not.toBeNull();
-
-  const startX = handleBox!.x + handleBox!.width / 2;
-  const startY = handleBox!.y + handleBox!.height / 2;
-
-  // sections sit two to a row, so drop on the far side of the second one
-  const endX = targetBox!.x + targetBox!.width * 0.8;
-  const endY = targetBox!.y + targetBox!.height / 2;
-
-  await page.mouse.move(startX, startY);
+  // the second section goes above the first, they are one under another
+  const from = await page.locator(`#section-title-${before[1]}`).boundingBox();
+  const to = await page.locator(`#section-title-${before[0]}`).boundingBox();
+  await page.mouse.move(from!.x + 20, from!.y + from!.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(300);
-
-  await page.mouse.move(endX, endY, { steps: 35 });
+  await page.mouse.move(to!.x + 20, to!.y - 2, { steps: 35 });
   await page.waitForTimeout(300);
-
   await page.mouse.up();
-  await page.waitForTimeout(700);
+  await expect.poll(async () => (await ids()).slice(0, 2)).toEqual([before[1], before[0]]);
 
-  const newFirstKey = await sortable.locator('> [data-id]').nth(0).getAttribute('data-id');
-  const newSecondKey = await sortable.locator('> [data-id]').nth(1).getAttribute('data-id');
-
-  expect(newFirstKey).toBe(secondKey);
-  expect(newSecondKey).toBe(firstKey);
-
-  const savedOrder = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem('dashboard_section_order') || 'null')
-  );
-
-  expect(savedOrder).not.toBeNull();
-  expect(savedOrder[0]).toBe(secondKey);
-  expect(savedOrder[1]).toBe(firstKey);
-
-  console.log(`sections drag to sort working: moved '${firstKey}' below '${secondKey}'`);
+  await page.reload();
+  expect((await ids()).slice(0, 2)).toEqual([before[1], before[0]]);
+  await page.getByTitle('Reset layout').click();
+  await expect.poll(ids).toEqual(before);
 });
 
-
-// SECTION CLOSE/OPEN
-test('icon sections open/close', async ({ page }) => {
+test('tools details and columns', async ({ page }) => {
   await navigateToDashboardPage(page, 'tools');
+  const desc = page.locator('#dash-tools [data-desc-text]').first();
+  await expect(desc).toBeVisible();
 
-  const firstSectionWrapper = page.locator('#dashboard-sortable-area > [data-id]').nth(0);
-  const sectionKey = await firstSectionWrapper.getAttribute('data-id');
+  await page.locator('#tools-look [data-look="columns"]').click();
+  await expect(desc).toBeHidden();
+  await expect(page.locator('#dash-tools [data-tool]').first()).toBeVisible();
+  // the choice survives a reload
+  await page.reload();
+  await expect(page.locator('#tools-look [data-look="columns"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(desc).toBeHidden();
 
-  const toggleBtn = firstSectionWrapper.locator('button[aria-expanded]');
-  const iconsGrid = firstSectionWrapper.locator(`#section-icons-${sectionKey}`);
+  await page.locator('#tools-look [data-look="details"]').click();
+  await expect(desc).toBeVisible();
+});
 
-  await expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
-  await expect(iconsGrid).toBeVisible();
+test('find a tool', async ({ page }) => {
+  await navigateToDashboardPage(page, 'tools');
+  const find = page.locator('#tour-tool-finder input');
+  const shown = page.locator('#dash-tools [data-tool]:visible');
+  const all = await shown.count();
 
-  await toggleBtn.click();
-  await page.waitForTimeout(350); // alpinejs x-collapse
+  await find.fill('ssl');
+  await expect(shown).toHaveCount(1);
+  await expect(shown.first()).toHaveAttribute('data-href', '/domains/ssl');
+  await find.fill('no such tool');
+  await expect(shown).toHaveCount(0);
+  await expect(page.locator('#dash-tools [data-empty]')).toBeVisible();
+  await find.press('Escape');
+  await expect(shown).toHaveCount(all);
 
-  await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
-  await expect(iconsGrid).toBeHidden();
+  // Enter opens the first match
+  await find.fill('ssl');
+  await find.press('Enter');
+  await expect(page).toHaveURL(/domains\/ssl/);
+});
 
-  const closedValue = await page.evaluate((key) =>
-    localStorage.getItem(`section_state_${key}`)
-  , sectionKey);
-  expect(closedValue).toBe('false');
-
-  await toggleBtn.click();
-  await page.waitForTimeout(350);
-
-  await expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
-  await expect(iconsGrid).toBeVisible();
-
-  const openedValue = await page.evaluate((key) =>
-    localStorage.getItem(`section_state_${key}`)
-  , sectionKey);
-  expect(openedValue).toBe('true');
-
-  console.log(`section toggle open/close working for section: '${sectionKey}'`);
+test('star a tool twice in a row', async ({ page }) => {
+  await navigateToDashboardPage(page, 'tools');
+  const tool = page.locator('#dash-tools [data-tool][data-href="/domains/ssl"]');
+  const favorite = page.locator('#dash-tools [data-favrows] [data-href="/domains/ssl"]');
+  const star = tool.locator('[data-star]');
+  if (await star.getAttribute('aria-pressed') === 'true') {
+    await star.click();
+    await expect(favorite).toHaveCount(0);
+  }
+  await tool.hover();
+  await star.click();
+  await expect(favorite).toBeVisible();
+  // the copy in Favorites had its star locked
+  await favorite.locator('[data-star]').click();
+  await expect(favorite).toHaveCount(0);
+  await expect(star).toHaveAttribute('aria-pressed', 'false');
 });
 
 
