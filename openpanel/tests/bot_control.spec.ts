@@ -74,6 +74,61 @@ test('list page shows every domain with its policy and the rate limit', async ({
   console.log(`${domains.length} domains, rate limit ${limit}/min`);
 });
 
+test('the list shows the traffic, says who sets the limit and keeps the page when a policy is saved', async ({ page }) => {
+  const domains = await listDomains(page);
+  test.skip(domains.length === 0, 'No domains on this account');
+  await expect(page.getByText('is set by the administrator of the server')).toBeVisible();
+  // the numbers are loaded after the page, one domain at a time
+  for (const stat of ['requests', 'ai', 'blocked']) {
+    await expect(page.locator(`td[data-stat="${stat}"]`).filter({ hasText: '…' })).toHaveCount(0, { timeout: 60_000 });
+  }
+
+  const domain = domains[0];
+  const original = await policySelect(page, domain).inputValue();
+  const other = original === 'block' ? 'allow' : 'block';
+  try {
+    await page.evaluate(() => { (window as any).stillHere = true; });
+    await policySelect(page, domain).selectOption(other);
+    await expect(page.getByText(`AI & bot policy updated for ${domain}.`)).toBeVisible({ timeout: 60_000 });
+    expect(await page.evaluate(() => (window as any).stillHere), 'the page was reloaded').toBe(true);
+    await openList(page);
+    await expect(policySelect(page, domain)).toHaveValue(other);
+  } finally {
+    await setPolicy(page, domain, original);
+  }
+});
+
+test('a policy that can not be saved goes back to the old one in the list', async ({ page }) => {
+  const domains = await listDomains(page);
+  test.skip(domains.length === 0, 'No domains on this account');
+  const select = policySelect(page, domains[0]);
+  const original = await select.inputValue();
+  await page.route(`**/server/bot-control/${domains[0]}`, r => r.fulfill({ status: 500, json: { error: 'caddy said no' } }));
+  await select.selectOption(original === 'block' ? 'allow' : 'block');
+  await expect(page.getByText('caddy said no')).toBeVisible();
+  await expect(select).toHaveValue(original);
+  await expect(select).toBeEnabled();
+});
+
+test('bulk action changes the policy of several domains, then put back', async ({ page }) => {
+  test.setTimeout(180_000);
+  const domains = (await listDomains(page)).slice(0, 3);
+  test.skip(domains.length < 2, 'Needs two domains');
+  const before: Record<string, string> = {};
+  for (const d of domains) before[d] = await policySelect(page, d).inputValue();
+  try {
+    for (const d of domains) await page.locator(`#bot-control-table input.bulk-select-box[value="${d}"]`).check();
+    const bar = page.locator('#bulk-actions-bar');
+    await bar.locator('[data-bulk-action="policy"]').click();
+    await bar.locator('[data-bulk-input="policy"]').selectOption('ratelimit');
+    await Promise.all([page.waitForEvent('load', { timeout: 90_000 }), bar.getByRole('button', { name: 'Confirm' }).click()]);
+    await expect(page.getByText(/completed successfully for all \d+ selected/)).toBeVisible();
+    for (const d of domains) await expect(policySelect(page, d)).toHaveValue('ratelimit');
+  } finally {
+    for (const d of domains) await setPolicy(page, d, before[d]);
+  }
+});
+
 test('domain page shows the report for each time window', async ({ page }) => {
   const domains = await listDomains(page);
   test.skip(domains.length === 0, 'No domains on this account');

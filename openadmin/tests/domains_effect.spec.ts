@@ -148,3 +148,57 @@ test('a header added in the Caddy editor is sent by the site', async ({ page }) 
   }
   await expect.poll(header, { timeout: 60_000, intervals: [3_000] }).toBe('');
 });
+
+// https://github.com/stefanpejcic/OpenPanel/issues/1020
+test('Enter in the delete dialog does nothing until the domain is typed', async ({ page }) => {
+  let sent = 0;
+  await page.route('**/domains/delete/toggle', route => { sent++; return route.abort(); });
+  await page.goto('/domains');
+  const row = page.locator(`tr[data-domain="${DOMAIN}"]`);
+  const remove = page.locator('#domain-menu button[data-action="delete"]');
+  // the menu closes when the page scrolls, which the click on a row further down does
+  await row.locator('.domain-menu-btn').scrollIntoViewIfNeeded();
+  await expect(async () => {
+    if (!(await remove.isVisible())) await row.locator('.domain-menu-btn').click();
+    await remove.click({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  const input = page.locator('#delete_domain_confirm');
+  await expect(input).toBeVisible();
+  const submit = input.locator('xpath=ancestor::form').locator('button[type="submit"]');
+  await expect(submit).toBeDisabled();
+  await input.press('Enter');
+  await input.fill(DOMAIN.slice(0, -1));
+  await input.press('Enter');
+  await expect(submit).toBeDisabled();
+  await page.waitForTimeout(500);
+  expect(sent).toBe(0);
+  await expect(input).toBeVisible();
+  await input.fill(DOMAIN);
+  await expect(submit).toBeEnabled();
+});
+
+// https://github.com/stefanpejcic/OpenPanel/issues/1198
+test('a domain the administrator suspended can not be deleted or unsuspended by its user', async ({ page, browser }, testInfo) => {
+  test.setTimeout(300_000);
+  await toggle(page, 'suspend', { services_shown: '1', services: 'web', template: 'default', comment: 'pw test' });
+  try {
+    await expect.poll(async () => (await (await site(page))?.text()) ?? '', { timeout: 60_000, intervals: [3_000] }).toMatch(/suspended/i);
+    const user = await openUserPanel(browser, testInfo);
+    await user.goto('/domains');
+    for (const path of ['/domains/delete', '/domains/unsuspend']) {
+      const r = await user.evaluate(async ({ path, domain }) => {
+        const token = (document.querySelector('input[name="csrf_token"]') as HTMLInputElement | null)?.value ?? '';
+        const res = await fetch(path, { method: 'POST', headers: { 'X-CSRF-Token': token }, body: new URLSearchParams({ csrf_token: token, domain_name: domain, domain, domain_url: domain }) });
+        return { status: res.status, text: await res.text() };
+      }, { path, domain: DOMAIN });
+      expect(r.text, `${path} answered ${r.status}`).toMatch(/administrator/i);
+    }
+    await user.goto('/domains');
+    await expect(user.getByText(DOMAIN, { exact: true }).first()).toBeVisible();
+    await user.context().close();
+    expect(await (await site(page))?.text()).toMatch(/suspended/i);
+  } finally {
+    await toggle(page, 'unsuspend', {});
+  }
+  await expect.poll(async () => (await (await site(page))?.text()) ?? 'suspended', { timeout: 60_000, intervals: [3_000] }).not.toMatch(/has been suspended/i);
+});

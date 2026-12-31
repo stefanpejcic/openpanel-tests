@@ -6,6 +6,27 @@ async function navigateToPage(page: any, service: string) {
   await expect(page).toHaveURL(new RegExp(`cache/${service}`));
 }
 
+// WCAG contrast of an element's text on what's painted behind it
+async function textContrast(el: any): Promise<number> {
+  return el.evaluate((node: HTMLElement) => {
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const layers: string[] = [];
+    for (let e: HTMLElement | null = node; e; e = e.parentElement) layers.unshift(getComputedStyle(e).backgroundColor);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, 1, 1);
+    const paint = (color: string) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map(v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    let back = 1;
+    for (const l of layers) back = paint(l);
+    const text = paint(getComputedStyle(node).color);
+    return (Math.max(back, text) + 0.05) / (Math.min(back, text) + 0.05);
+  });
+}
+
 // cache services
 const services = [
   {
@@ -309,6 +330,13 @@ for (const service of services) {
     // DISABLE
     await navigateToPage(page, service.name);
     const disableBtn = page.locator('button', { hasText: 'Click to Disable' });
+    // the text was white on white in light mode, https://github.com/stefanpejcic/OpenPanel/issues/1335
+    for (const dark of [false, true]) {
+      await page.evaluate(on => document.documentElement.classList.toggle('dark', on), dark);
+      await page.waitForTimeout(300);
+      expect(await textContrast(disableBtn), dark ? 'dark mode' : 'light mode').toBeGreaterThan(3);
+    }
+    await page.evaluate(() => document.documentElement.classList.remove('dark'));
     await disableBtn.click();
     await confirmDialog(page);
     await expect(page.locator('text=is now disabled')).toBeVisible({ timeout: 60_000 });

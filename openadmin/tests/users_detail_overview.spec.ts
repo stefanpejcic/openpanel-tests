@@ -181,3 +181,35 @@ test('a saved custom message shows its preview as soon as the editor opens', asy
     await store(original);
   }
 });
+
+// https://github.com/stefanpejcic/OpenPanel/issues/1327
+test('saving the custom message names the user in the reply and keeps the text', async ({ page }) => {
+  const api = `/get_custom_message_for_user/${USER}`;
+  const before = (await (await page.request.get(api)).json()).custom_message || '';
+  const text = `Maintenance on Saturday ${Date.now()}`;
+  const open = async () => {
+    const loaded = page.waitForResponse(r => r.url().includes('/get_custom_message_for_user/'));
+    await page.goto(`/users/${USER}`);
+    await loaded;
+    const pencil = page.locator('button[aria-label="Change custom message"]');
+    await pencil.locator('xpath=ancestor::div[@x-data][1]').hover();
+    await pencil.click();
+  };
+  const save = async (value: string) => {
+    await page.locator('#custom_message_for_this_user').fill(value);
+    const reply = page.waitForResponse(r => r.url().includes('/get_custom_message_for_user/') && r.request().method() === 'POST');
+    await page.locator('.save_custom_message_btn').first().click();
+    return reply;
+  };
+  await open();
+  try {
+    expect((await save(text)).ok()).toBe(true);
+    await expect(page.getByText(/custom message for user/i).filter({ hasText: USER }).first()).toBeVisible();
+    await expect(page.getByText('[object')).toHaveCount(0);
+    expect((await (await page.request.get(api)).json()).custom_message).toBe(text);
+  } finally {
+    await open();
+    await save(before);
+  }
+  expect((await (await page.request.get(api)).json()).custom_message || '').toBe(before);
+});

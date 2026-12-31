@@ -81,6 +81,28 @@ test('remove a passkey', async ({ page, baseURL }) => {
   console.log('passkey removed:', passkeyName);
 });
 
+test('remove two passkeys with the bulk action', async ({ page, baseURL }) => {
+  test.skip(isIpBased(baseURL), 'passkeys require a domain-based URL');
+  test.setTimeout(90_000);
+  const names = [`Bulk A ${Date.now()}`, `Bulk B ${Date.now()}`];
+  for (const name of names) {
+    // one key can't be registered twice, so each gets its own authenticator
+    const { client, authenticatorId } = await addVirtualAuthenticator(page);
+    await page.goto('/account/passkeys');
+    page.once('dialog', dialog => dialog.accept(name));
+    await page.locator('#add-passkey-btn').click();
+    await expect(page.locator('tr', { hasText: name })).toBeVisible({ timeout: 30_000 });
+    await page.waitForLoadState('load');
+    await client.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
+  }
+  for (const name of names) await page.locator('tr', { hasText: name }).locator('input.bulk-select-box').check();
+  const bar = page.locator('#bulk-actions-bar');
+  await bar.locator('[data-bulk-action="remove"]').click();
+  await Promise.all([page.waitForEvent('load'), bar.getByRole('button', { name: 'Confirm' }).click()]);
+  await expect(page.getByText(/completed successfully for all 2 selected/)).toBeVisible();
+  for (const name of names) await expect(page.locator('#passkeys-list tr', { hasText: name })).toHaveCount(0);
+});
+
 // the login page has its own scripts, so a passkey that registers fine can still fail to log in
 test('log in with a passkey', async ({ page, browser, baseURL }) => {
   test.skip(isIpBased(baseURL), 'passkeys require a domain-based URL');

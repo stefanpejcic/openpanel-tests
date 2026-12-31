@@ -5,114 +5,44 @@ import { test, expect } from '@playwright/test';
 
 test('change default php version', async ({ page }) => {
   await page.goto('/php/default');
+  await expect(page.getByRole('heading', { name: 'Default PHP version' })).toBeVisible();
 
-  // Page loaded correctly
-  await expect(
-    page.getByRole('heading', { name: 'Default PHP version' })
-  ).toBeVisible();
+  const current = page.locator('#current_default_version');
+  const select = page.locator('select[name="new_php_version"]');
+  const save = page.locator('form[action="/php/default"] button[type="submit"]');
+  const oldVersion = (await current.getAttribute('data-version'))!;
+  expect(oldVersion).toMatch(/^\d+\.\d+/);
+  await expect(page.getByText(/\d+ domains? uses? it/)).toBeVisible();
 
-  const radios = page.locator('input[name="new_php_version"]');
+  const versions = (await select.locator('option').evaluateAll(all => all.map(o => (o as HTMLOptionElement).value))).filter(Boolean);
+  expect(versions.length, 'other versions to pick').toBeGreaterThan(0);
+  expect(versions, 'the current default is not one of them').not.toContain(oldVersion);
 
-  await expect(radios.first()).toBeVisible();
+  // Alpine starting up can reset a choice made right after load, so choose until the button follows
+  const change = async (version: string) => {
+    await expect(save).toBeDisabled();
+    await expect(async () => {
+      await select.selectOption(version);
+      await expect(save).toBeEnabled({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+    await save.click();
+    await expect(current).toHaveAttribute('data-version', version);
+    await expect(current).toContainText(`PHP ${version}`);
+  };
 
-  // Current default is the checked + disabled radio
-  const currentRadio = radios.filter({ has: page.locator(':checked') });
-  const oldVersion = await page
-    .locator('input[name="new_php_version"]:checked')
-    .getAttribute('value');
-
-  if (!oldVersion) {
-    throw new Error('Could not determine current default PHP version.');
+  const old = select.locator('optgroup[label="No security fixes"] option').first();
+  if (await old.count()) {
+    await expect(async () => {
+      await select.selectOption((await old.getAttribute('value'))!);
+      await expect(page.getByText('This version no longer gets security fixes.')).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+    await select.selectOption('');
   }
 
-  console.log(`Starting version: ${oldVersion}`);
-
-  // Get all selectable versions, excluding the current disabled/default one
-  const availableVersions = await radios.evaluateAll(inputs =>
-    inputs
-      .filter(input => !(input as HTMLInputElement).disabled)
-      .map(input => (input as HTMLInputElement).value)
-      .filter(Boolean)
-  );
-
-  if (availableVersions.length === 0) {
-    throw new Error('No alternative PHP versions available to select.');
-  }
-
-  const randomVersion =
-    availableVersions[Math.floor(Math.random() * availableVersions.length)];
-
-  console.log(`Changing default PHP version to: ${randomVersion}`);
-
-  // Submit button changes from:
-  // "Choose a PHP version"
-  // to:
-  // "Set PHP X as default"
-  const submitButton = page.getByRole('button', {
-    name: new RegExp(`Set PHP ${randomVersion} as default`, 'i')
-  });
-
-  // Alpine starting up can reset a radio ticked right after load, so tick until the button follows
-  await expect(async () => {
-    await page.locator(`input[name="new_php_version"][value="${randomVersion}"]`).check();
-    await expect(submitButton).toBeEnabled({ timeout: 1000 });
-  }).toPass({ timeout: 15000 });
-
-  await submitButton.click();
-
-  // Verify the selected version became the default
-  await expect(
-    page.locator(
-      `input[name="new_php_version"][value="${randomVersion}"]`
-    )
-  ).toBeChecked();
-
-  await expect(
-    page.locator(
-      `input[name="new_php_version"][value="${randomVersion}"]`
-    )
-  ).toBeDisabled();
-
-  await expect(
-    page.locator(
-      `input[name="new_php_version"][value="${randomVersion}"]`
-    ).locator('xpath=..')
-  ).toContainText('Default');
-
-  console.log(
-    `Default PHP version switch from ${oldVersion} to ${randomVersion} is working`
-  );
-
-  // Restore original default version
-  const oldVersionRadio = page.locator(
-    `input[name="new_php_version"][value="${oldVersion}"]`
-  );
-
-  const restoreButton = page.getByRole('button', {
-    name: new RegExp(`Set PHP ${oldVersion} as default`, 'i')
-  });
-
-  // the page just reloaded after the switch, same Alpine startup race as above
-  await expect(async () => {
-    await oldVersionRadio.check();
-    await expect(restoreButton).toBeEnabled({ timeout: 1000 });
-  }).toPass({ timeout: 15000 });
-
-  await restoreButton.click();
-
-  // Verify original version is default again
-  const restoredRadio = page.locator(
-    `input[name="new_php_version"][value="${oldVersion}"]`
-  );
-
-  await expect(restoredRadio).toBeChecked();
-  await expect(restoredRadio).toBeDisabled();
-
-  await expect(
-    restoredRadio.locator('xpath=..')
-  ).toContainText('Default');
-
-  console.log(`Restored default PHP version to ${oldVersion}`);
+  const newVersion = versions[Math.floor(Math.random() * versions.length)];
+  await change(newVersion);
+  console.log(`default PHP version changed from ${oldVersion} to ${newVersion}`);
+  await change(oldVersion);
 });
 
 test('edit php options', async ({ page }) => {
