@@ -21,6 +21,8 @@ async function open(page: Page, answer?: (s: Save) => { status: number; body: ob
     if (s.action === 'done' && s.step !== 'finish') done[s.step] = 'done';
     return route.fulfill({ json: { enterprise: false, jobs: {}, state: { step: s.next || s.step, done, values: {}, domain: {} } } });
   });
+  // the welcome is only for the first visit, it has its own test
+  await page.addInitScript(() => localStorage.setItem('opSetupHi', '1'));
   await page.goto('/onboarding');
   await expect(page.getByRole('heading', { name: "Let's get your server ready" })).toBeVisible();
   return saves;
@@ -46,6 +48,24 @@ test('all eleven steps open without errors and fit the width', async ({ page }) 
     }
   }
   expect(errors).toEqual([]);
+});
+
+test('the first visit starts with a welcome, a reload goes straight to the step', async ({ page }) => {
+  await page.route('**/onboarding', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.fallback();
+    const r = await route.fetch();
+    // a server that was never set up starts on the first step
+    return route.fulfill({ response: r, body: (await r.text()).replace(/"step":"[a-z]+"/g, '"step":"license"') });
+  });
+  await page.goto('/onboarding');
+  const welcome = page.getByRole('dialog', { name: 'Welcome to OpenPanel' });
+  await expect(welcome).toBeVisible();
+  await welcome.getByRole('button', { name: 'Get started' }).click();
+  await expect(welcome).toBeHidden();
+  await expect(step(page)).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: "Let's get your server ready" })).toBeVisible();
+  await expect(welcome).toBeHidden();
 });
 
 test('Continue saves the step once and opens the next one, Skip saves nothing of it', async ({ page }) => {
