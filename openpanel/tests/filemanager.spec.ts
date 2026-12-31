@@ -726,24 +726,16 @@ const explorerTests = [
 
 for (const { route, columnHeader, valueRegex } of explorerTests) {
   test(route, async ({ page }) => {
-    // the sizes are counted on every visit (cached for 5s only), with hundreds of thousands of files in
-    // docker-data and other workers using the disk that takes 10s or more per page
+    // the first visit counts the whole home, with other workers using the disk that takes a while
     test.setTimeout(3 * 60_000);
     // 1. Initial
     await page.goto(route);
     const table = page.locator('#folders_to_navigate');
     
-    await expect(table).toBeVisible();
+    await expect(table).toBeVisible({ timeout: 90_000 });
     await expect(table).toContainText('docker-data');
     await expect(table.locator('th', { hasText: columnHeader })).toBeVisible();
     
-    const chart = page.locator('#folderChart');
-    await expect(chart).toBeVisible();
-
-    let box = await chart.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThan(0);
-
     const valueCells = table.locator('tbody tr td:nth-child(2)');
     const count = await valueCells.count();
     for (let i = 0; i < count; i++) {
@@ -767,16 +759,6 @@ for (const { route, columnHeader, valueRegex } of explorerTests) {
     await expect(valueCell).toBeVisible();
     const cellText = (await valueCell.textContent())?.trim();
     expect(cellText).toMatch(valueRegex);
-
-    const isRendered = await page.evaluate(() => {
-      const canvas = document.getElementById('folderChart') as HTMLCanvasElement;
-      if (!canvas) return false;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return false;
-      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      return Array.from(data).some((v) => v !== 0);
-    });
-    expect(isRendered).toBeTruthy();
 
     // 3. "Up One Level"
     const upOneLevelLink = page.locator('a', { hasText: 'Up One Level' });

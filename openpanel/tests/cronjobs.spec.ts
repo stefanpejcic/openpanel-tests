@@ -106,6 +106,22 @@ test('view logs', async ({ page }) => {
   // Verify its route and the underlying job-specific log data above.
 });
 
+test('logs page shows the lines in time', async ({ page }) => {
+  // podman reads a busy log for longer than the panel waits, the page then had an error instead of the lines
+  const answer = page.waitForResponse(r => r.url().includes('/cronjobs/log?'));
+  await page.goto('/cronjobs/logs');
+  const res = await answer;
+  expect(res.status()).toBe(200);
+  await expect(page.getByText('entries shown')).toBeVisible();
+  await expect(page.getByText('Failed to fetch container log')).toHaveCount(0);
+
+  // more lines never bring fewer of them
+  const count = async (lines: number) => (await (await page.request.get('/cronjobs/log', { params: { lines } })).json()).length;
+  const few = await count(5);
+  expect(few).toBeGreaterThan(0);
+  expect(await count(500)).toBeGreaterThanOrEqual(few);
+});
+
 test('edit as file', async ({ page }) => {
   await page.goto('/cronjobs/editor');
   await expect(page).toHaveURL(/\/cronjobs\/editor(?:\?|$)/);

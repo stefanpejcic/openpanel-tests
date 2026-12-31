@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { loginAsUser } from '../op-settings';
 
 // NOTE: the live shell is driven over a raw WebSocket with a custom init/resize
 // protocol -- not something plain Playwright page actions can usefully drive. We only
@@ -106,4 +107,42 @@ test('the resource card in the header opens over the terminal', async ({ page })
   // a click goes only to what is on top
   await card.getByRole('link', { name: 'History' }).click();
   await expect(page).toHaveURL(/resource-usage\/history/);
+});
+
+// last in this file: both web terminals are off for a while
+test('a turned off terminal opens a page with the reason in both panels', async ({ page, browser }, testInfo) => {
+  test.setTimeout(180_000);
+  const response = await page.goto('/terminal');
+  test.skip(response?.status() === 403, 'Terminal disabled or current user lacks access');
+
+  const user = await loginAsUser(browser, testInfo, 'testinguser');
+  const reason = `E2E <b>check</b> ${Date.now() % 100000}`;
+  // the server deletes the files by itself, so the terminals come back also when this test dies
+  const files = '/root/disable_openadmin_terminal_ui /etc/openpanel/disable_openpanel_terminal_ui';
+  const cmd = `setsid sh -c 'echo "${reason}" | tee ${files}; sleep 45; rm -f ${files}' >/dev/null 2>&1 &`;
+  // ?cmd= is typed by the page once the shell is up, from outside OpenAdmin it waits for Enter
+  await page.goto(`/terminal?cmd=${encodeURIComponent(cmd)}`);
+  await page.locator('#term-auth-pw').fill(process.env.PANEL_PASSWORD!);
+  await page.locator('#term-auth-pw').press('Enter');
+  await expect(page.locator('#terminal .xterm-rows')).toContainText('setsid', { timeout: 30_000 });
+  await page.getByRole('textbox', { name: 'Terminal input' }).press('Enter');
+
+  try {
+    await expect.poll(async () => (await page.request.get('/terminal')).status(), { timeout: 15_000 }).toBe(403);
+    const pages = [[page, '/terminal'], [page, '/terminal/testinguser/apache'], [user, '/containers/terminal'], [user, '/containers/terminal/apache']] as const;
+    for (const [p, path] of pages) {
+      expect((await p.goto(path))!.status(), path).toBe(403);
+      await expect(p.getByRole('heading', { name: 'The terminal is turned off on this server' }), path).toBeVisible();
+      // the reason is shown as text, with the menu around it
+      await expect(p.getByText(reason), path).toBeVisible();
+      await expect(p.locator('a[href^="/domains"]').first(), path).toBeAttached();
+    }
+    await user.setViewportSize({ width: 390, height: 800 });
+    await user.goto('/containers/terminal');
+    expect(await user.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  } finally {
+    await expect.poll(async () => (await page.request.get('/terminal')).status(), { timeout: 70_000, intervals: [2000] }).toBe(200);
+  }
+  expect((await user.goto('/containers/terminal'))!.status()).toBe(200);
+  await user.context().close();
 });

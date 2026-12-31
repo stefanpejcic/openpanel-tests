@@ -25,16 +25,17 @@ test.afterAll(async ({ browser }) => {
 
 for (const [name, base] of [['disk usage', '/disk-usage'], ['inodes explorer', '/inodes-explorer']] as const) {
   test.describe(name, () => {
-    test('home lists folders with a chart', async ({ page }) => {
+    test('home lists folders with their share', async ({ page }) => {
       test.setTimeout(3 * 60_000);
-      // the first visit runs du/find over the whole home and can take a while, after that it's cached
-      let res: any;
-      await expect(async () => {
-        res = await page.goto(`${base}/`, { timeout: 90_000 });
-      }).toPass({ timeout: 150_000, intervals: [5000] });
+      // the page opens right away, on a slow disk the numbers come later and it reloads itself
+      const res = await page.goto(`${base}/`);
       test.skip(res?.status() === 403 || /\/dashboard/.test(page.url()), `${name} is not on this plan`);
-      await expect(page.locator('#folders_to_navigate')).toBeVisible();
-      await expect(page.locator('#folderChart')).toBeAttached();
+      await expect(page.locator('#folders_to_navigate')).toBeVisible({ timeout: 150_000 });
+      await expect(page.locator('time[data-counted]')).toHaveText(/\d/);
+      await expect(page.locator('#folderChart')).toHaveCount(0);
+      const shares = (await page.locator('#folders_to_navigate tbody tr td:nth-child(3)').allTextContents()).map((t) => t.trim());
+      expect(shares.length).toBeGreaterThan(0);
+      for (const share of shares) expect(share).toMatch(/^(<1|\d{1,3})%$/);
       await expect(page.locator('#folders_to_navigate tbody tr a', { hasText: 'docker-data' })).toBeVisible();
     });
 
@@ -51,6 +52,24 @@ for (const [name, base] of [['disk usage', '/disk-usage'], ['inodes explorer', '
       await expect(crumbs.locator(`a[href^="${base}/docker-data"]:not([aria-current])`)).toBeAttached();
       await page.locator('#goUp').click();
       await expect(page).toHaveURL(new RegExp(`${base}/docker-data/?$`));
+    });
+
+    test('one count answers the folders below, reload counts again', async ({ page }) => {
+      const at = () => page.locator('time[data-counted]').getAttribute('datetime');
+      await page.goto(`${base}/`);
+      await expect(page.locator('#folders_to_navigate')).toBeVisible({ timeout: 90_000 });
+      const first = await at();
+      await page.goto(`${base}/docker-data/`);
+      expect(await at()).toBe(first);
+      // a reload right after a count shows the same numbers, later it counts again
+      await page.waitForTimeout(Math.max(0, new Date(first!).getTime() + 17_000 - Date.now()));
+      await page.getByRole('button', { name: 'Reload data' }).click();
+      await expect.poll(async () => (await page.locator('time[data-counted]').count()) ? at() : first, { timeout: 90_000 }).not.toBe(first);
+    });
+
+    test('the waiting page can ask if the count is ready', async ({ page }) => {
+      const real = await page.request.get(`${base}/?ready=1`);
+      expect(typeof (await real.json()).ready).toBe('boolean');
     });
 
     test('a test folder shows its subfolder and a file manager link', async ({ page }) => {
