@@ -57,6 +57,20 @@ test('default php version page fits a phone', async ({ page }) => {
   }
 });
 
+test('the ring on the default php version page follows the choice', async ({ page }) => {
+  await page.goto('/php/default');
+  const ring = page.locator('.op-pick-ring.is-big');
+  const old = (await page.locator('#current_default_version').getAttribute('data-version'))!;
+  await expect(ring).toHaveText(old);
+  const select = page.locator('select[name="new_php_version"]');
+  const other = (await select.locator('option').evaluateAll(all => all.map(o => (o as HTMLOptionElement).value))).filter(Boolean)[0];
+  await expect(async () => {
+    await select.selectOption(other);
+    await expect(ring).toHaveText(other, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await expect(page.locator('#new_default_version')).toContainText(`PHP ${other}`);
+});
+
 test('edit php options', async ({ page }) => {
   await page.goto('/php/options');  
   const dropdown = page.locator('#php_version');

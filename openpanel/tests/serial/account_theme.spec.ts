@@ -59,11 +59,23 @@ test('pick a theme from the footer menu and go back', async ({ page }) => {
   expect((await (await api.get('/api/account/theme')).json()).theme).toBe(other.folder);
   await api.dispose();
 
-  // back through the form post the onboarding wizard uses
-  const back = await panelFetch(page, 'POST', '/account/theme', { theme: original }, { form: true });
+  // back the way the setup wizard does it, which stays open and wants no redirect and no message on the next page
+  const back = await panelFetch(page, 'POST', '/account/theme?output=json', { theme: original }, { form: true });
   expect(back.status).toBe(200);
+  expect(back.redirected).toBe(false);
+  expect(back.json).toEqual({ theme: original });
   await page.goto('/account');
   await expect(page.locator('#user-theme-select')).toHaveValue(original);
+});
+
+test('the dashboard the setup wizard shows behind itself has no wizard or tour', async ({ page }) => {
+  await page.goto('/dashboard?preview=1');
+  await expect(page.locator('main').first()).toBeVisible();
+  await expect(page.locator('.ob, .driver-popover')).toHaveCount(0);
+  // the wizard loads it in a frame, so the page has to allow its own origin
+  const frame = await page.request.get('/dashboard?preview=1');
+  expect(frame.status()).toBe(200);
+  expect((frame.headers()['x-frame-options'] || 'SAMEORIGIN').toUpperCase()).toBe('SAMEORIGIN');
 });
 
 test('unknown or made up theme names are refused', async ({ page }) => {
