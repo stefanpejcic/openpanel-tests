@@ -45,6 +45,18 @@ test('change default php version', async ({ page }) => {
   await change(oldVersion);
 });
 
+test('default php version page fits a phone', async ({ page }) => {
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/php/default');
+    const select = (await page.locator('select[name="new_php_version"]').boundingBox())!;
+    const save = (await page.locator('form[action="/php/default"] button[type="submit"]').boundingBox())!;
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${width}px: page is not wider than the screen`).toBeLessThanOrEqual(0);
+    expect(save.y, `${width}px: Save is below the list`).toBeGreaterThanOrEqual(select.y + select.height);
+    expect(Math.abs(save.width - select.width), `${width}px: both take the full width`).toBeLessThanOrEqual(2);
+  }
+});
+
 test('edit php options', async ({ page }) => {
   await page.goto('/php/options');  
   const dropdown = page.locator('#php_version');

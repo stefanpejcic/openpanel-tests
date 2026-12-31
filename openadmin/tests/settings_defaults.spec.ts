@@ -125,7 +125,8 @@ test.describe('a new account gets the new defaults', () => {
   test('the user panel shows the new default PHP version', async ({ browser }, testInfo) => {
     const user = await loginAsUser(browser, testInfo, NEW_USER);
     await user.goto('/php/default');
-    await expect(user.locator('main')).toContainText(want.DEFAULT_PHP_VERSION);
+    // the list to pick another version has every version in it, so only the current one is read
+    await expect(user.locator('#current_default_version')).toHaveAttribute('data-version', want.DEFAULT_PHP_VERSION);
     await user.context().close();
   });
 });
