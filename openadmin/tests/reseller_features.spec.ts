@@ -145,11 +145,12 @@ test('the usage report lists only their accounts, also as CSV', async ({ page })
   expect(csv).toContain(ACCOUNT);
   expect(csv).not.toContain(PANEL_USER);
 
-  // the administrator sees both, and who owns them
-  await page.goto('/reports/usage');
-  await expect(page.locator('tr', { hasText: ACCOUNT })).toContainText(RESELLER);
-  await expect(page.locator(`tbody a[href="/users/${PANEL_USER}"]`)).toBeVisible();
-  expect((await page.request.get('/reports/usage?month=..%2F..%2Fetc')).status()).toBeLessThan(500);
+  expect((await session.get('/reports/usage?month=..%2F..%2Fetc')).status()).toBeLessThan(500);
+
+  // administrators don't have it
+  expect((await page.request.get('/reports/usage')).status()).toBe(403);
+  await page.goto('/users');
+  await expect(page.locator('a[href="/reports/usage"]')).toHaveCount(0);
 });
 
 test('all four backup types can be imported, but only their own uploads', async () => {
