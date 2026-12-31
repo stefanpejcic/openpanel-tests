@@ -130,3 +130,18 @@ test('sync brings the slave in line with the master', async ({ page }) => {
   }).toPass({ timeout: 120_000, intervals: [5_000] });
   await expect(page.getByText(/changed since last sync/)).toHaveCount(0);
 });
+
+test('Move account asks about a reseller only when the account has one', async ({ page }) => {
+  await gotoPastIntro(page, '/server/cluster');
+  const field = page.locator('#move_reseller_field');
+  await expect(field).toBeHidden();
+  // testinguser has no owner on either server
+  const from = page.locator('#move_from');
+  for (const value of await from.locator('option:not([disabled])').evaluateAll(o => o.map(e => (e as HTMLOptionElement).value).filter(Boolean))) {
+    await from.selectOption(value);
+    const account = page.locator('#move_account option', { hasText: /^testinguser$/ });
+    if (!(await account.count())) continue;
+    await page.locator('#move_account').selectOption('testinguser');
+    await expect(field).toBeHidden();
+  }
+});

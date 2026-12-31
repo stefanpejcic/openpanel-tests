@@ -63,7 +63,8 @@ test('features lists only pages this account can open', async ({ page }) => {
   expect(r.status).toBe(200);
   expect(Array.isArray(r.json)).toBe(true);
   expect(r.json.length).toBeGreaterThan(0);
-  expect(r.json.length).toBeLessThanOrEqual(100);
+  // without a search word every page is listed
+  expect(r.json.length).toBeLessThanOrEqual(300);
   // every hit has to open without a 403
   for (const f of r.json.slice(0, 5)) {
     const link = f.link || f.url || f.route;

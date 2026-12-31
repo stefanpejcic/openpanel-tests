@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { connect } from 'net';
 import { bulkRun, bulkSelectKeys } from '../../helpers';
 
 // the mysql tests that restart the account's mysql (remote access on and off, the configuration editor) and the
@@ -36,6 +37,13 @@ async function deleteRowIfExists(page: Page, url: string, name: string) {
   await confirmButton.first().click();
   await expect(page.locator('body')).toContainText(/successfully deleted/i);
 }
+
+const portOpen = (host: string, port: number) => new Promise<boolean>(done => {
+  const c = connect({ host, port, timeout: 4000 });
+  c.on('connect', () => { c.destroy(); done(true); });
+  c.on('timeout', () => { c.destroy(); done(false); });
+  c.on('error', () => done(false));
+});
 
 test('the dashboard database count follows a create and a delete', async ({ page }) => {
   // runs right after the mysql restart spec: creating a database took 31 s while mariadb came back
@@ -132,6 +140,8 @@ test('remote access', async ({ page }) => {
   await expect(statusText).toHaveText('Disabled');
   await expect(redBars).toBeVisible();
   console.log('remote access is disabled');
+  // the port itself is closed too, not only the users
+  await expect.poll(() => portOpen(remoteServerText!.trim(), remotePortNum), { timeout: 30_000 }).toBe(false);
   await waitForMySQL(page);
 });
 

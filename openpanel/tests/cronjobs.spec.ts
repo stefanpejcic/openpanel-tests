@@ -154,12 +154,14 @@ test('edit job', async ({ page }) => {
     if (edit.select) await field.selectOption(edit.value);
     else await field.fill(edit.value);
 
-    // Clicking Save posts to /cronjobs/edit and reloads/navigates.
+    // Save posts to /cronjobs/edit and then opens the list
     await Promise.all([
       page.waitForResponse(r => r.url().includes('/cronjobs/edit') && r.request().method() === 'POST'),
       row.getByRole('button', { name: `Save ${currentName}` }).click(),
     ]);
 
+    // the page opens the list by itself, another goto before that is aborted
+    await expect(page.getByText('Cron job was successfully edited.')).toBeVisible();
     if (edit.field === 'comment') currentName = edit.value;
     await jobTable(page);
     row = jobRow(page, currentName);
