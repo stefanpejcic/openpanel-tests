@@ -1,5 +1,7 @@
-import { test, expect, type Browser, type Page, type TestInfo } from '@playwright/test';
+import { test, expect, type Browser, type Dialog, type Page, type TestInfo } from '@playwright/test';
 import fs from 'fs';
+import http from 'http';
+import https from 'https';
 import os from 'os';
 import path from 'path';
 
@@ -375,4 +377,28 @@ export async function confirmDialog(page: Page) {
   const ok = page.locator('[role=alertdialog] button[data-act="ok"], [role=dialog] button[data-act="ok"]').first();
   await ok.waitFor({ state: 'visible', timeout: 5000 });
   await ok.click();
+}
+
+// a visitor's request straight to the panel's server, so it works for names without a DNS record too
+export function visit(host: string, urlPath = '/', https_ = false): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: string }> {
+  return new Promise((resolve, reject) => {
+    const opts = { host: new URL(process.env.BASE_URL!).hostname, port: https_ ? 443 : 80, path: urlPath, headers: { Host: host }, servername: host, rejectUnauthorized: false, timeout: 15_000 };
+    const req = (https_ ? https : http).get(opts, res => {
+      let body = '';
+      res.on('data', d => { body += d; });
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body }));
+    });
+    req.on('timeout', () => req.destroy(new Error(`${host}${urlPath} timed out`)));
+    req.on('error', reject);
+  });
+}
+
+// confirms in both themes: the built-in one asks with the browser's dialog, Graphite with a dialog of the page
+export async function clickAndConfirm(page: Page, click: () => Promise<void>) {
+  let asked = false;
+  const accept = (d: Dialog) => { asked = true; d.accept(); };
+  page.once('dialog', accept);
+  await click();
+  if (!asked) await confirmDialog(page);
+  page.off('dialog', accept);
 }

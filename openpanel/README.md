@@ -61,6 +61,8 @@ cd /root/playwright-test && npx playwright test -c openpanel/playwright.config.t
   (`SERIAL_USERNAME`) to every endpoint the panel registers, and is skipped without one. It needs a
   domain on that account. `api_validation.spec.ts` sends input that has to be refused: DNS records
   that would break a zone, line breaks, quotes and wrong JSON types.
+- `tests/serial/setup_wizard.spec.ts` needs an account that hasn't finished the setup yet: `WIZARD_USERNAME` (and `WIZARD_PASSWORD`
+  when it isn't the same). To use one again, delete `/home/<user>/onboarding.completed`. Without it the spec is skipped.
 
 ## Automated daily runs (cron)
 
