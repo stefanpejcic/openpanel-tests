@@ -463,7 +463,9 @@ sleep 90
   local pw_out
   local pw_rc
   pw_out=$(cd "$SCRIPT_DIR" && BASE_URL="$ADMIN_URL" PANEL_USERNAME="$TEST_ADMIN_USER" PANEL_PASSWORD="$TEST_ADMIN_PASS" \
-    npx playwright test -c openadmin/playwright.config.ts --project=setup --project=tests openadmin/tests/aa-users.spec.ts --grep "create user|test autologin" --grep-invert "recreate user" --reporter=line 2>&1)
+    npx playwright test -c openadmin/playwright.config.ts --project=setup --reporter=line 2>&1 &&
+    BASE_URL="$ADMIN_URL" PANEL_USERNAME="$TEST_ADMIN_USER" PANEL_PASSWORD="$TEST_ADMIN_PASS" \
+    npx playwright test -c openadmin/playwright.config.ts --project=tests --no-deps openadmin/tests/aa-users.spec.ts --grep "create user|test autologin" --grep-invert "recreate user" --reporter=line 2>&1)
   pw_rc=$?
   {
     echo "----- PLAYWRIGHT OUTPUT -----"
