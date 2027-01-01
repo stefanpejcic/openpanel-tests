@@ -1022,8 +1022,8 @@ test('default address — set and clear catch-all', async ({ page }) => {
   }).toPass({ timeout: 15_000 });
   const deleteButton = page.locator('#delete-btn');
   await expect(deleteButton).toBeVisible();
-  page.once('dialog', dialog => dialog.accept());
   await deleteButton.click();
+  await confirmDialog(page);
 
   await expect(
     page.getByText(/no catch-all configured/i)

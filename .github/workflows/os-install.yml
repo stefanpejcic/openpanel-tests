@@ -14,6 +14,10 @@ on:
         description: "Single OS key to test, e.g. ubuntu-26 (empty = all in OS_MAP)"
         type: string
         default: ""
+      version:
+        description: "Version to install, e.g. 2.2.0-beta (empty = the latest)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -50,6 +54,7 @@ jobs:
         env:
           # path overrides so the script runs off the checkout, not /root
           SCRIPT_DIR: ${{ github.workspace }}
+          INSTALL_VERSION: ${{ inputs.version }}
           LOG_DIR: ${{ github.workspace }}/os-logs
           OS_INSTALL_LOCK: ${{ runner.temp }}/os-install.lock
           SSH_PRIVATE_FILE: ${{ runner.temp }}/id_test

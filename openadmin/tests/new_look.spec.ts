@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// parts of the 2.1.4 look that are more than styling: what the headers and drawings say has to be what the server says
+// parts of the 2.2.0 look that are more than styling: what the headers and drawings say has to be what the server says
 
 const USER = process.env.TEST_USER || 'testinguser';
 
@@ -43,6 +43,39 @@ test('the daily summary draws the day hour by hour', async ({ page }) => {
   test.skip(!(await art.count()), 'no traffic that day');
   expect(await art.locator('a, g').count()).toBeGreaterThanOrEqual(24);
   await expect(hero.locator('.op-hero-now li').first()).toBeVisible();
+});
+
+test('the daily summary compares the day with the others and opens another one from the chart', async ({ page }) => {
+  await page.goto('/dashboard/summary');
+  const tabs = page.locator('.ds').getByRole('tab');
+  test.skip(!(await tabs.count()), 'no summary is saved yet');
+  for (const tab of await tabs.all()) {
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    const chart = page.locator('.ds').getByRole('tabpanel');
+    await expect(chart).toHaveCount(1);
+    await expect(chart.locator('.d30 > a, .d30 > .no')).toHaveCount(30);
+  }
+  const other = page.locator('.ds .mc:visible .d30 a:not([aria-current])').first();
+  test.skip(!(await other.count()), 'only one day is saved');
+  const href = (await other.getAttribute('href'))!;
+  await other.click();
+  await expect(page).toHaveURL(new RegExp(href.replace('?', '\\?') + '$'));
+  await expect(page.locator('.ds .mc:visible .d30 a[aria-current="date"]')).toHaveCount(1);
+});
+
+test('the daily summary lists as many things to fix as its header says, each with a page that opens', async ({ page }) => {
+  await page.goto('/dashboard/summary');
+  const say = page.locator('.op-day .op-hero-say');
+  test.skip(!(await say.count()), 'no summary is saved yet');
+  const count = parseInt((await say.innerText()).match(/^\d+/)?.[0] ?? '0', 10);
+  const jobs = page.locator('#to-fix .td > li');
+  await expect(jobs).toHaveCount(count);
+  const links = await page.locator('#to-fix .td a.go, .ds .qu a').evaluateAll(list => list.map(a => a.getAttribute('href')!.split('#')[0]));
+  for (const href of new Set(links.filter(h => h && !h.startsWith('/_cluster/')))) {
+    // an account, log or report can be gone by now, the page itself has to answer
+    expect((await page.request.get(href)).status(), href).toBeLessThan(500);
+  }
 });
 
 async function withStates(page: Page, change: (json: any) => void) {

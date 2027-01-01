@@ -127,5 +127,7 @@ test('files outside of the account can\'t be reached with .., an absolute path o
 
 test('the other account didn\'t change', async () => {
   test.skip(!domain, 'no domain to try');
+  // the serial specs run on this account at the same time and end its sessions
+  if ((await other.get('/api/domains')).status() === 401) other = await login(OTHER!);
   expect(await state()).toBe(before);
 });

@@ -131,9 +131,7 @@ test('fix permissions', async ({ page }) => {
   await expect(page.locator('#folderPicker')).toBeVisible();
   await expect(page.locator('#directory-select')).toHaveValue('/var/www/html/');
 
-  await page.getByRole('button', {
-    name: 'Fix Permissions'
-  }).click();
+  await page.getByRole('button', { name: /^\W*fix permissions$/i }).last().click(); // the sidebar has one too
 
   const message = page.locator('#scan-complete-message');
 
@@ -187,7 +185,7 @@ test('fix permissions on a folder picked from the list', async ({ page }) => {
   await expect(page.locator('#folderPickerManual')).toBeVisible();
   await expect(page.locator('#directory-select')).toHaveValue(`/var/www/html/${dir}/`);
 
-  await page.getByRole('button', { name: 'Fix Permissions' }).click();
+  await page.getByRole('button', { name: /^\W*fix permissions$/i }).last().click();
   await expect(page.locator('#scan-complete-message')).toBeVisible();
   // unlocked again once it's done
   await expect(page.locator('#folderPickerToggle')).toBeVisible();

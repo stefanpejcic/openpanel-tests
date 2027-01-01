@@ -248,7 +248,7 @@ for (const service of services) {
     }
 
     const greenBars = page.locator('.bg-emerald-500').first();
-    await expect(greenBars).toBeVisible();
+    await expect(greenBars).toBeAttached();
     console.log(`${service.name} starts successfully`);
 
     // TEST CONNECTION
@@ -341,7 +341,7 @@ for (const service of services) {
     await confirmDialog(page);
     await expect(page.locator('text=is now disabled')).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('#service-page-status')).toHaveText('Disabled');
-    await expect(page.locator('.bg-gray-400').first()).toBeVisible();
+    await expect(page.locator('.bg-gray-400').first()).toBeAttached();
     console.log(`${service.name} is disabled successfully`);
   });
 }

@@ -190,6 +190,9 @@ wait_for_ssh_down() {
 }
 
 update_readme_results() {
+  # the table is about the released version
+  if [[ "${INSTALL_VERSION:-}" == *-beta ]]; then log "Beta install, README stays as it is"; return 0; fi
+
   log "Updating README OS table with test results..."
 
   local api_response
@@ -329,7 +332,7 @@ install_openpanel() {
 
   # its own file written as it runs (uploaded with the logs), a hung or cancelled install still shows how far it got
   local install_file="$RUN_DIR/${os}.install-$attempt.log"
-  yes | timeout "$INSTALL_TIMEOUT" /usr/bin/ssh -i "$SSH_PRIVATE_FILE" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -o LogLevel=ERROR root@"$ip" "bash <(/usr/bin/curl -sSL https://openpanel.org) --skip-firewall --skip-dns-server --skip-requirements --skip-panel-check --username=$TEST_ADMIN_USER --password=$TEST_ADMIN_PASS" > "$install_file" 2>&1
+  yes | timeout "$INSTALL_TIMEOUT" /usr/bin/ssh -i "$SSH_PRIVATE_FILE" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -o LogLevel=ERROR root@"$ip" "bash <(/usr/bin/curl -sSL https://openpanel.org) --skip-firewall --skip-dns-server --skip-requirements --skip-panel-check${INSTALL_VERSION:+ --version=$INSTALL_VERSION} --username=$TEST_ADMIN_USER --password=$TEST_ADMIN_PASS" > "$install_file" 2>&1
   local exit_code=$?
   local install_out
   install_out=$(cat "$install_file" 2>/dev/null)

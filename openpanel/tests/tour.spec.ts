@@ -50,7 +50,7 @@ for (const [name, size] of [['desktop', { width: 1360, height: 900 }], ['phone',
     await startTour(page, '/dashboard');
 
     // the last step of the page depends on the width, the search box is there on both
-    const forward = await walk(page, () => page.locator(next).click(), 'Search');
+    const forward = await walk(page, () => page.locator(next).click(), await page.locator('#openSearchBtn').isVisible() ? 'Search' : 'Add to Favorites');
     for (const step of ['Add a Domain or Website', 'Your Websites', 'General Information', 'Find a Tool', 'Details or Columns', 'Star a tool']) {
       expect(forward).toContain(step);
     }

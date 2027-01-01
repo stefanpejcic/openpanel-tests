@@ -56,14 +56,16 @@ test('search filters the notifications table', async ({ page }) => {
 test('acknowledge a single unread notification', async ({ page }) => {
   await page.goto('/notifications');
 
-  const ack = page.locator('article button[aria-label^="Acknowledge "]').first();
-  test.skip((await ack.count()) === 0, 'No unread notifications to acknowledge');
+  // the list marks the unread ones, opening one shows its button
+  const unread = page.locator('tr[data-n][data-ack]').first();
+  test.skip((await unread.count()) === 0, 'No unread notifications to acknowledge');
+  const n = await unread.getAttribute('data-n');
+  await unread.locator('.nt-title').click();
 
-  // the button stays there but hidden, Undo is shown in its place
-  const buttons = page.locator('article button[aria-label^="Acknowledge "]').filter({ visible: true });
-  const unreadBefore = await buttons.count();
-  await ack.click();
-  await expect(buttons).toHaveCount(unreadBefore - 1);
+  const item = page.locator(`article[data-n="${n}"]`);
+  await item.locator('button[aria-label^="Acknowledge "]').click();
+  await expect(item.locator('button[aria-label^="Acknowledge "]')).toBeHidden();
+  await expect(item.getByRole('button', { name: 'Undo' })).toBeVisible();
 
   console.log('acknowledged a single unread notification');
 });
@@ -177,39 +179,34 @@ test('clicking and selecting text in a row does not stop the acknowledge on hove
   await expect.poll(() => posts.length, { timeout: 6000 }).toBe(1);
 });
 
-test('every notification is open and the list follows the click, the scroll, the keyboard and the mouse', async ({ page }) => {
+test('the picked notification is open next to the list, all of them on phones', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route('**/notifications/mark_as_read/*', route => route.fulfill({ json: { ok: true } }));
   await page.goto('/notifications');
   const rows = page.locator('tr[data-n]');
-  const items = page.locator('article[data-n]');
-  test.skip((await rows.count()) < 12, 'needs at least 12 notifications');
-  // short rows of a fresh server leave nothing to scroll
-  await page.addStyleTag({ content: '.nt-panes article { min-height: 260px }' });
-  await expect(items).toHaveCount(await rows.count());
-  const id = (i: number) => rows.nth(i).getAttribute('data-n');
+  const open = page.locator('article[data-n]').filter({ visible: true });
+  const count = await rows.count();
+  test.skip(count < 7, 'needs at least 7 notifications');
   const picked = page.locator('tr[aria-selected="true"]');
-  await expect(picked).toHaveAttribute('data-n', (await id(0))!);
-
+  const isOpen = async (i: number) => {
+    const n = (await rows.nth(i).getAttribute('data-n'))!;
+    await expect(picked).toHaveAttribute('data-n', n);
+    await expect(open).toHaveCount(1);
+    await expect(open).toHaveAttribute('data-n', n);
+  };
+  await isOpen(0);
+  await expect(page.getByRole('button', { name: 'Previous', exact: true })).toBeDisabled();
   await rows.nth(4).locator('.nt-title').click();
-  await expect(picked).toHaveAttribute('data-n', (await id(4))!);
-  await expect.poll(() => items.nth(4).evaluate(e => Math.abs(e.getBoundingClientRect().top - 64))).toBeLessThan(3);
+  await isOpen(4);
   await page.keyboard.press('ArrowDown');
-  await expect(picked).toHaveAttribute('data-n', (await id(5))!);
+  await isOpen(5);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await isOpen(6);
+  await expect(page.locator('.nt-nav')).toContainText(`7 of ${count}`);
 
-  // the one under the mouse, also while the page scrolls under it
-  const under = () => page.evaluate(() => document.elementFromPoint(1000, 600)?.closest('article')?.getAttribute('data-n'));
-  await page.mouse.move(1000, 600);
-  await expect(picked).toHaveAttribute('data-n', (await under())!);
-  await page.mouse.wheel(0, 700);
-  await expect(async () => {
-    expect(await picked.getAttribute('data-n')).toBe(await under());
-    await expect(picked).toBeInViewport();
-  }).toPass({ timeout: 5_000 });
-
-  await page.reload();
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
-  await expect(picked).toHaveAttribute('data-n', (await id(0))!);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(open).toHaveCount(count);
+  await expect(page.locator('.nt-nav')).toBeHidden();
 });
 
 test('the bar for selected notifications fits over the list', async ({ page }) => {
@@ -223,4 +220,64 @@ test('the bar for selected notifications fits over the list', async ({ page }) =
   const list = (await page.locator('[data-bulk-box]').boundingBox())!;
   await expect.poll(async () => { const b = (await bar.boundingBox())!; return b.x >= list.x - 1 && b.x + b.width <= list.x + list.width + 1; }).toBe(true);
   expect(await bar.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test('arrows go through the notifications and opening one acknowledges it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // nothing is really acknowledged, only the request counts
+  const posts: string[] = [];
+  await page.route('**/notifications/mark_as_read/*', route => { posts.push(route.request().url()); return route.fulfill({ json: { ok: true } }); });
+  await page.goto('/notifications');
+  const rows = page.locator('tr[data-n]');
+  test.skip(await rows.count() < 3, 'needs at least 3 notifications');
+  await expect(rows.nth(0)).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(rows.nth(2)).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowUp');
+  await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true');
+
+  // in the search field the arrows belong to the field
+  await page.locator('input#tour-notifications-search, #tour-notifications-search input').first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true');
+
+  await page.waitForTimeout(700);
+  const unread = page.locator('tr[data-ack]').last();
+  if (await unread.count() === 0) return;
+  const before = posts.length;
+  await unread.locator('.nt-title').click();
+  await expect.poll(() => posts.length, { timeout: 1500 }).toBe(before + 1);
+});
+
+test('the Delete key asks once, then deletes the open notification', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // nothing is really deleted, only the request counts
+  const posts: string[] = [];
+  await page.route('**/notifications/mark_as_read/*', route => route.fulfill({ json: { ok: true } }));
+  await page.route('**/notifications/delete/*', route => { posts.push(route.request().postData() ?? ''); return route.fulfill({ status: 204 }); });
+  await page.goto('/notifications');
+  const rows = page.locator('tr[data-n]');
+  test.skip(await rows.count() < 3, 'needs at least 3 notifications');
+  const bar = page.locator('.nt-nav span');
+
+  // while typing in the search field it only deletes text
+  await page.locator('input#tour-notifications-search, #tour-notifications-search input').first().focus();
+  await page.keyboard.press('Delete');
+  await expect(bar).toHaveText(/^1 of/);
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+
+  await page.keyboard.press('Delete');
+  await expect(bar).toHaveText('Press Delete again to delete');
+  // going to another one cancels it
+  await page.keyboard.press('ArrowDown');
+  await expect(bar).toHaveText(/^2 of/);
+  await page.keyboard.press('Delete');
+  await expect(bar).toHaveText('Press Delete again to delete');
+  expect(posts).toHaveLength(0);
+  await page.keyboard.press('Delete');
+  await expect.poll(() => posts.length).toBe(1);
+  // after the reload the one in the same place is open
+  await expect(rows.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(bar).toHaveText(/^2 of/);
 });

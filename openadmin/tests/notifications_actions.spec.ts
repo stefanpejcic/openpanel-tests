@@ -21,21 +21,26 @@ test('an alert is snoozed, unsnoozed and deleted from its menu', async ({ page }
   const list = `/notifications?q=${USER}`;
   // the menu and the buttons are on the opened notification, not in the list on the left
   const row = page.locator('article', { has: page.getByRole('heading', { name: TITLE, exact: true }) });
-  await expect(async () => {
+  // opens it, the list may start with another one about the same account
+  const show = async () => {
     await page.goto(list);
+    await page.locator('tr[data-n] .nt-title').getByText(TITLE, { exact: true }).first().click({ timeout: 3_000 });
+  };
+  await expect(async () => {
+    await show();
     await expect(row).toHaveCount(1, { timeout: 3_000 });
   }).toPass({ timeout: 60_000 });
 
   await row.locator(`summary[aria-label="More actions for ${TITLE}"]`).click();
   await row.getByRole('menuitem', { name: '10m' }).click();
   await expect(page.getByText('This alert type is snoozed.').first()).toBeVisible();
-  await page.goto(list);
+  await show();
   const unsnooze = row.getByRole('button', { name: /^Snoozed until .+, unsnooze$/ });
   await expect(unsnooze).toBeVisible();
 
   await unsnooze.click();
   await expect(page.getByText('Alert unsnoozed.').first()).toBeVisible();
-  await page.goto(list);
+  await show();
   await expect(row.getByRole('button', { name: /unsnooze$/ })).toHaveCount(0);
 
   await row.locator(`summary[aria-label="More actions for ${TITLE}"]`).click();

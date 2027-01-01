@@ -73,20 +73,24 @@ test('toggle dark mode', async ({ page }) => {
     await expect(html).toHaveClass(/(^|\s)dark(\s|$)/);
     await expect(html).not.toHaveClass(/theme-split/);
 
-    await pick('split');
-    await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/);
-    await expect(html).toHaveClass(/theme-split/);
-    await expect(sidebar).toHaveClass(/(^|\s)dark(\s|$)/);
+    // Graphite has a dark menu in both modes and no split
+    const split = await modes.locator('[data-theme="split"]').isVisible();
+    if (split) {
+      await pick('split');
+      await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/);
+      await expect(html).toHaveClass(/theme-split/);
+      await expect(sidebar).toHaveClass(/(^|\s)dark(\s|$)/);
 
-    // split survives a reload
-    await page.reload();
-    await expect(html).toHaveClass(/theme-split/);
-    await expect(sidebar).toHaveClass(/(^|\s)dark(\s|$)/);
+      // split survives a reload
+      await page.reload();
+      await expect(html).toHaveClass(/theme-split/);
+      await expect(sidebar).toHaveClass(/(^|\s)dark(\s|$)/);
+    }
 
     await pick('light');
     await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/);
     await expect(html).not.toHaveClass(/theme-split/);
-    await expect(sidebar).not.toHaveClass(/(^|\s)dark(\s|$)/);
+    if (split) await expect(sidebar).not.toHaveClass(/(^|\s)dark(\s|$)/);
   } finally {
     if (start) await pick(start);
   }

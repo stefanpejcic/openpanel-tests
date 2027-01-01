@@ -135,13 +135,14 @@ test('add custom ssl', async ({ page }) => {
   ).toBeVisible();
 
   // 3. Verify the certificate panel contains the custom certificate and key
-  await page.locator('a#view-cert').click();
+  await page.locator('#view-cert').click();
 
-  const certCode = page.locator('pre#certCode');
+  const certCode = page.locator('pre[data-file="cert"]');
   await expect(certCode).toBeVisible();
 
   await expect(certCode).toContainText('BEGIN CERTIFICATE');
-  await expect(certCode).toContainText('BEGIN PRIVATE KEY');
+  await page.getByRole('button', { name: 'Private key', exact: true }).click();
+  await expect(page.locator('pre[data-file="key"]')).toContainText('BEGIN PRIVATE KEY');
 
   // 4. Verify the domain is reachable over HTTPS
   const domainPage = await page.context().newPage();
@@ -186,12 +187,13 @@ test('switch back to Lets Encrypt', async ({ page }) => {
   await expect(page.getByText(/US, Let's Encrypt/i).first()).toBeVisible();
 
   // 2. verify panel shows it
-  await page.locator('a#view-cert').click();
-  const certCode = page.locator('pre#certCode');
+  await page.locator('#view-cert').click();
+  const certCode = page.locator('pre[data-file="cert"]');
   await expect(certCode).toBeVisible();
 
   await expect(certCode).toContainText('BEGIN CERTIFICATE');
-  await expect(certCode).toContainText('BEGIN EC PRIVATE KEY');
+  await page.getByRole('button', { name: 'Private key', exact: true }).click();
+  await expect(page.locator('pre[data-file="key"]')).toContainText('BEGIN EC PRIVATE KEY');
 
   // 3. verify domain uses it
   const domainPage = await page.context().newPage();

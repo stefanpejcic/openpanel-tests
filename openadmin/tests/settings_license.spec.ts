@@ -63,7 +63,7 @@ test('license details, servers and a license that is not confirmed', async ({ pa
 });
 
 test('with a license the key is hidden until Show, and the panel says there are no limits', async ({ page }) => {
-  await page.route('**/license/info', route => route.fulfill({ json: { info: JSON.stringify(INFO), servers: [{ ip: '203.0.113.10', name: 'server.example.com', version: '2.1.4', accounts: 12, domains: 30, online: true, here: true }] } }));
+  await page.route('**/license/info', route => route.fulfill({ json: { info: JSON.stringify(INFO), servers: [{ ip: '203.0.113.10', name: 'server.example.com', version: '2.2.0', accounts: 12, domains: 30, online: true, here: true }] } }));
   await page.goto('/license');
   test.skip((await page.locator('#license-panel').count()) === 0, 'no license key on this server');
   await expect(page.locator('#license-panel')).toContainText('No limit');

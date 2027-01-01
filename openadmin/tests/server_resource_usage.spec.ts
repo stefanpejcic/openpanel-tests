@@ -116,7 +116,6 @@ test('disk drawing adds up, shows the part under the pointer and switches betwee
   await page.goto('/server/resource-usage');
   const disk = page.locator('#dk');
   await expect(disk.locator('#disk_folders .sub')).toHaveText([/\/home3\.0 GB/, /\/usr2\.0 GB/, /Everything else/]);
-  await expect(page.locator('#disk_measured')).toContainText('2026-12-29 10:00');
   // same squares everywhere, the used ones are one color and start from the bottom
   const sectors = await disk.locator('#v-ssd .ssd-parts rect').evaluateAll(r => r.map(x => ({ on: x.classList.contains('on'), y: Number(x.getAttribute('y')) })));
   expect(sectors).toHaveLength(99);

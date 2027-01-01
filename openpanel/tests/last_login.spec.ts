@@ -18,6 +18,23 @@ test('table, clipboard, activity link, search filter and dashboard IP', async ({
 
   await page.goto('/account/login-history');
 
+  // Graphite has one entry for each address instead of a table
+  const places = page.locator('ul#login-log-table > li');
+  if (await page.locator('ul#login-log-table').count()) {
+    const mine = places.filter({ has: page.getByText(expectedIp, { exact: true }) });
+    await expect(mine).toBeVisible();
+    await page.evaluate(() => {
+      (window as any).__copied = '';
+      document.addEventListener('copy', () => { (window as any).__copied = (document.activeElement as HTMLTextAreaElement)?.value ?? ''; });
+    });
+    await mine.locator('.lh-copy').click();
+    expect(await page.evaluate(() => (window as any).__copied)).toBe(expectedIp);
+    await expect(mine.getByRole('link', { name: 'View activity log' })).toHaveAttribute('href', `/account/activity?search=${encodeURIComponent(expectedIp)}`);
+    await page.goto('/dashboard');
+    await expect(page.locator('#last-ip')).toContainText(/\b\d{1,3}(\.\d{1,3}){3}\b/);
+    return;
+  }
+
   const rows = page.locator('#login-log-table tbody tr');
   // newest login from this runner, not the first row: someone else can log in to the shared test account during a run
   const firstRow = rows.filter({ has: page.getByText(expectedIp, { exact: true }) }).first();

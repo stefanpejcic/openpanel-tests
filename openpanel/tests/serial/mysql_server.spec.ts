@@ -85,7 +85,7 @@ test('remote access', async ({ page }) => {
   await expect(statusText).toHaveText('Disabled');
 
   const redBars = page.locator('dd .bg-red-500').first();
-  await expect(redBars).toBeVisible();
+  await expect(redBars).toBeAttached(); // some themes don't draw the bars
 
   const localServerText = await page.locator('#local_server').textContent();
   expect(localServerText?.toLowerCase()).toMatch(/mysql|mariadb/);
@@ -113,7 +113,7 @@ test('remote access', async ({ page }) => {
   await expect(page.locator('text=Remote MySQL access is now enabled')).toBeVisible();
   await expect(statusText).toHaveText('Enabled');
   const greenBars = page.locator('dd .bg-emerald-500').first();
-  await expect(greenBars).toBeVisible();
+  await expect(greenBars).toBeAttached();
   console.log('remote access is enabled');
 
   // 2. TEST
@@ -138,7 +138,7 @@ test('remote access', async ({ page }) => {
   await disableBtn.click();
   await expect(page.locator('text=Remote MySQL access is now disabled')).toBeVisible();
   await expect(statusText).toHaveText('Disabled');
-  await expect(redBars).toBeVisible();
+  await expect(redBars).toBeAttached(); // some themes don't draw the bars
   console.log('remote access is disabled');
   // the port itself is closed too, not only the users
   await expect.poll(() => portOpen(remoteServerText!.trim(), remotePortNum), { timeout: 30_000 }).toBe(false);

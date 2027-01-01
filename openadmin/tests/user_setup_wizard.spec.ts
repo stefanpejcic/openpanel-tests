@@ -81,10 +81,9 @@ test('a new account starts on the first step, with the panel\'s own logo', async
 
 test('the themes don\'t list the same look twice', async () => {
   const names = await box().locator('.ob-themes button span > span').allTextContents();
-  expect(names).toContain('Default');
-  expect(names).not.toContain('Bootstrap');
+  expect(names).toContain('Bootstrap');
   expect(new Set(names).size).toBe(names.length);
-  await expect(box().getByRole('radio', { name: 'Default' })).toHaveAttribute('aria-checked', 'true');
+  await expect(box().getByRole('radio', { name: 'Bootstrap' })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('every step has the same size and fits, on a computer and on a phone', async () => {
@@ -143,10 +142,10 @@ test('a picked theme is saved and shown behind the setup', async () => {
   await expect(box()).toBeHidden();
   await user.goto('/dashboard');
   await expect(box().getByRole('radio', { name })).toHaveAttribute('aria-checked', 'true');
-  await box().getByRole('radio', { name: 'Default' }).click();
+  await box().getByRole('radio', { name: 'Bootstrap' }).click();
   await expect(user.locator('.ob-live.is-on')).toBeAttached({ timeout: 30_000 });
   await reopen();
-  await expect(box().getByRole('radio', { name: 'Default' })).toHaveAttribute('aria-checked', 'true');
+  await expect(box().getByRole('radio', { name: 'Bootstrap' })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('another PHP version becomes the default one, and back', async () => {

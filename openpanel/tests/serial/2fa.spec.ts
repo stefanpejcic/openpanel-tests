@@ -13,6 +13,7 @@ test.afterAll(async ({ browser }, testInfo) => {
     const disable = page.locator('button:has-text("Click to disable 2FA")');
     if (await disable.isVisible()) {
       await disable.click();
+      await confirmDialog(page);
       await expect(page.getByText('2FA is currently disabled')).toBeVisible();
     }
     const cancelSetup = page.getByRole('button', { name: 'Cancel setup' });

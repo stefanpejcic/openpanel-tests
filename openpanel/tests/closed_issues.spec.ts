@@ -97,7 +97,8 @@ test('search on a phone stays open while you type', async ({ page }) => {
   await page.goto('/dashboard', { waitUntil: 'networkidle' });
   const box = page.locator('#searchGroup');
   const input = box.locator('#searchInput');
-  await box.locator('button').first().click();
+  // Graphite has the search button in the bar at the bottom
+  await page.locator('#searchGroup button, [data-dock="search"]').filter({ visible: true }).first().click();
   await expect(input).toBeVisible();
   await input.pressSequentially('domains', { delay: 60 });
   // a phone's keyboard makes the window shorter
@@ -109,7 +110,7 @@ test('search on a phone stays open while you type', async ({ page }) => {
   const size = (await input.boundingBox())!;
   expect(size.width, 'wide enough to read').toBeGreaterThan(100);
   expect(size.x + size.width).toBeLessThanOrEqual(390);
-  await expect(box.locator('a[href*="domains"]').first()).toBeVisible();
+  await expect(box.locator('a[href*="domains"]').filter({ visible: true }).first()).toBeVisible();
 });
 
 // https://github.com/stefanpejcic/OpenPanel/issues/1033

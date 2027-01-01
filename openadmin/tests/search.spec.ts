@@ -149,3 +149,27 @@ test('F opens the search too, but not while typing or under a dialog', async ({ 
   await page.keyboard.press('Control+f');
   await expect(search).toBeHidden();
 });
+
+test('search finds hosted domains with their account, and the words people type', async ({ page }) => {
+  await page.route('**/search/domains/*', r => r.fulfill({ json: [['shop.example.com', 'exampleuser']] }));
+  await page.goto('/dashboard');
+  await openSearch(page);
+  const dropdown = page.locator('#filteredDropdown');
+  await page.locator('#searchInput').fill('shop.example');
+  const domain = dropdown.locator('a[href="/domains?q=shop.example.com"]').first();
+  await expect(domain).toContainText('exampleuser');
+  await page.unroute('**/search/domains/*');
+  for (const word of ['ssl', 'certificate', 'password']) {
+    await page.locator('#searchInput').fill(word);
+    await expect(dropdown.getByRole('link').first(), word).toBeVisible();
+  }
+  await page.locator('#searchInput').fill('ssl');
+  await expect(dropdown.locator('a[href="/domains"]')).toBeVisible();
+});
+
+test('"Add a domain" is a ready action and opens the form', async ({ page }) => {
+  await page.goto('/domains');
+  await openSearch(page);
+  await page.locator('#op-pal-home a', { hasText: 'Add a domain' }).click();
+  await expect(page.locator('#username')).toBeVisible();
+});

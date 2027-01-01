@@ -45,7 +45,7 @@ test('search filters the backups table', async ({ page }) => {
   const count = await rows.count();
   test.skip(count === 0, 'No backup archives on this environment');
 
-  const name = (await rows.first().locator('td').nth(0).innerText()).trim();
+  const name = (await rows.first().locator('td small').first().innerText()).trim();
   await page.locator('input[placeholder="Search backups…\"]').fill(name);
   await page.waitForTimeout(150);
 

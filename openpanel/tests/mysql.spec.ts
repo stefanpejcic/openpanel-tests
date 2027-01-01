@@ -55,7 +55,7 @@ test('create database', async ({ page }) => {
 
   // 2. Now navigate to MySQL and perform the action
   await navigateToMySQLPage(page);
-  await page.locator('a[href="/mysql/new"]').first().click();
+  await page.locator('a[href="/mysql/new"]:visible').first().click();
   await page.getByRole('textbox', { name: 'Database Name' }).fill('stefan_baza');
   await page.getByRole('button', { name: 'Create Database' }).click();
   await expect(page).toHaveURL(/mysql\/new\?created=/);
@@ -158,7 +158,7 @@ test('create user', async ({ page }) => {
   await deleteRowIfExists(page, '/mysql/users', 'stefan_user');
   await page.goto(`/mysql/users`);
 
-  await page.locator('a[href="/mysql/user"]').first().click();
+  await page.locator('a[href="/mysql/user"]:visible').first().click();
   await expect(page).toHaveURL(/.*mysql\/user/);
 
   await page.getByRole('textbox', { name: 'Username*' }).fill('stefan_user');
@@ -274,7 +274,7 @@ test('grant NO privileges', async ({ page }) => {
     const checkbox = privilegeCheckboxes.nth(i);
   
     if (await checkbox.isChecked()) {
-      await checkbox.uncheck({ force: true });
+      await checkbox.uncheck(); // force would click what lies over it, like the bar with the buttons
     }
   
     await expect(checkbox).not.toBeChecked();
@@ -637,7 +637,7 @@ test('delete database', async ({ page }) => {
 async function createDatabase(page: Page, name: string) {
   await deleteRowIfExists(page, '/mysql', name);
   await navigateToMySQLPage(page);
-  await page.locator('a[href="/mysql/new"]').first().click();
+  await page.locator('a[href="/mysql/new"]:visible').first().click();
   await page.getByRole('textbox', { name: 'Database Name' }).fill(name);
   await page.getByRole('button', { name: 'Create Database' }).click();
   // waits for mariadb when another spec has just started or recreated it
