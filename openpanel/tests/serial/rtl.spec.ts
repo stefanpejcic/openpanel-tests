@@ -32,7 +32,7 @@ test('Arabic mirrors the pages, not the code on them', async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), url).toBeLessThanOrEqual(1);
   }
   await page.goto('/dashboard');
-  const menu = await page.locator('aside:visible, nav:visible').first().boundingBox();
+  const menu = await page.locator('#sidebar').boundingBox();
   const width = page.viewportSize()!.width;
   expect(menu!.x + menu!.width / 2, 'the menu is on the right').toBeGreaterThan(width / 2);
   await page.goto('/cronjobs/new');

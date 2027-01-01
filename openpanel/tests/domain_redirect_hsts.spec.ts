@@ -104,8 +104,10 @@ test('HSTS on and off sends and removes the header', async ({ page }) => {
     await hstsForm(page).evaluate((f: HTMLFormElement) => f.submit());
     await expect(page.getByText(`HSTS ${on ? 'enabled' : 'disabled'} for ${DOMAIN}`).first()).toBeVisible();
   };
+  // on from a run that stopped halfway
+  if (await hstsForm(page).locator('input[name="hsts_action"]').inputValue() === 'disable') await set(false);
   await set(true);
-  await expect.poll(header, { timeout: 20_000 }).toMatch(/max-age=[1-9]/);
+  await expect.poll(() => header().catch(() => null), { timeout: 20_000 }).toMatch(/max-age=[1-9]/);
   await set(false);
-  await expect.poll(header, { timeout: 20_000 }).toBe('');
+  await expect.poll(() => header().catch(() => null), { timeout: 20_000 }).toBe('');
 });

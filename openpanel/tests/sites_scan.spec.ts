@@ -35,7 +35,7 @@ test('the scan offers a site that is only on the disk and lists it', async ({ pa
   const box = page.locator(`#scanForSitesList input[value="${SITE}"]`);
   await expect(box).toBeVisible({ timeout: 60_000 });
   // only this one, the other folders belong to other specs
-  for (const other of await page.locator('#scanForSitesList input:checked').all()) await other.uncheck();
+  for (const other of await page.locator('#scanForSitesList input[type="checkbox"]').all()) await other.uncheck();
   await box.check();
   await page.locator('#scanForSitesAdd').click();
   await expect(page).toHaveURL(/\/sites$/, { timeout: 15_000 });
