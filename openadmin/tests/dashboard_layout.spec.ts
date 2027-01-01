@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// Dashboard: the widget layout is saved on the admin's account, a reload keeps it, an empty one resets it,
+// Dashboard: collapsed widgets are saved on the admin's account, a reload keeps them, an empty layout resets them,
 // bad bodies are refused and whatever is stored can't break out of the page script
 
 async function savedLayout(page: Page): Promise<string> {
@@ -33,17 +33,22 @@ test.afterAll(async ({ browser }, testInfo) => {
   await ctx.close();
 });
 
-test('a saved order and width survive a reload, an empty layout resets them', async ({ page }) => {
+test('a collapsed widget stays collapsed after a reload, an empty layout opens it', async ({ page }) => {
   await page.goto('/dashboard');
-  const grid = page.locator('#dashboard-widgets > [data-widget]');
-  test.skip(await grid.count() < 2, 'no widget grid for this account');
-  const ids = await grid.evaluateAll(els => els.map(e => (e as HTMLElement).dataset.widget!));
-  const reversed = [...ids].reverse();
-
-  expect(await post(page, JSON.stringify({ order: reversed, size: { [reversed[0]]: 2 }, rows: {}, collapsed: {} }))).toBe(204);
+  const widget = page.locator('#dashboard-widgets > [data-widget]').filter({ has: page.locator('.widget-chevron') }).first();
+  test.skip(await widget.count() === 0, 'no widget grid for this account');
+  const id = await widget.getAttribute('data-widget');
+  expect(await post(page, '{}')).toBe(204);
   await page.reload();
-  expect(await grid.evaluateAll(els => els.map(e => (e as HTMLElement).dataset.widget!))).toEqual(reversed);
-  await expect(grid.first()).toHaveAttribute('data-size', '2');
+  await expect(widget).not.toHaveClass(/is-collapsed/);
+
+  const saved = page.waitForResponse(r => r.url().endsWith('/dashboard/layout') && r.request().method() === 'POST');
+  await widget.getByRole('button', { name: 'Collapse' }).click();
+  expect((await saved).status()).toBe(204);
+  await page.reload();
+  const same = page.locator(`#dashboard-widgets > [data-widget="${id}"]`);
+  await expect(same).toHaveClass(/is-collapsed/);
+  await expect(same.getByRole('button', { name: 'Expand' })).toBeVisible();
 
   expect(await post(page, '{}')).toBe(204);
   expect(await savedLayout(page)).toBe('null');

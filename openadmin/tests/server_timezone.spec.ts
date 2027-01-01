@@ -27,7 +27,9 @@ test('a city that is typed or clicked on the map is picked', async ({ page }) =>
   await find.fill('');
 
   // the far right of the map is never the same zone
-  const box = (await page.getByRole('img', { name: /World map/ }).boundingBox())!;
+  const map = page.getByRole('img', { name: /World map/ });
+  await map.scrollIntoViewIfNeeded();
+  const box = (await map.boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.9, box.y + box.height * 0.75);
   await expect(select).not.toHaveValue('Asia/Tbilisi');
 });

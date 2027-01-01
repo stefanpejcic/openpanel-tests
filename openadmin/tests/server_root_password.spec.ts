@@ -1,11 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/server/root-password');
-
-  if (await page.getByText('Forbidden', { exact: true }).isVisible().catch(() => false)) {
-    test.skip(true, 'only the Super Administrator can open Root password, the test login is a regular admin');
-  }
+  const response = await page.goto('/server/root-password');
+  test.skip(response?.status() === 403, 'only the Super Administrator can open Root password, the test login is a regular admin');
 });
 
 test('root password page loads with expected fields', async ({ page }) => {
