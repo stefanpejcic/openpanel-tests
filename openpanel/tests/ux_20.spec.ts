@@ -40,6 +40,9 @@ test.describe.serial('a new domain', () => {
     });
     const card = page.locator('#domainAdded');
     await expect(card.getByRole('heading')).toHaveText(`${domain} is added`);
+    await expect(card.getByRole('heading')).toBeInViewport();
+    // below the form, so the form doesn't move
+    expect((await card.boundingBox())!.y).toBeGreaterThan((await page.locator('#toAddActive').boundingBox())!.y);
     await expect(card.locator('dl')).toContainText(/\d+\.\d+\.\d+\.\d+/);
     await expect(card.getByRole('link', { name: 'Open files' })).toHaveAttribute('href', `/files/${domain}`);
     await card.getByRole('link', { name: 'Install WordPress' }).click();
