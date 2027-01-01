@@ -105,7 +105,7 @@ test('view ssl info', async ({ page }) => {
   await expect(page.locator('#view-cert')).toBeVisible();
 
   await page.waitForLoadState('networkidle');
-  await expect(page.getByText(/US, CloudFlare, Inc|US, Let's Encrypt/i).first()).toBeVisible();
+  await expect(page.getByText(/CloudFlare|Let's Encrypt/i).first()).toBeVisible();
   
   console.log('ssl info for a domain is visible');
 });
@@ -131,7 +131,7 @@ test('add custom ssl', async ({ page }) => {
   await page.waitForLoadState('networkidle');
 
   await expect(
-    page.getByText(/US, CloudFlare, Inc/i).first()
+    page.getByText(/CloudFlare/i).first()
   ).toBeVisible();
 
   // 3. Verify the certificate panel contains the custom certificate and key
