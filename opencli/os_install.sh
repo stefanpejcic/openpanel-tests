@@ -498,6 +498,21 @@ $(tail -15 <<<"$ua_out")
   fi
   os_log "$os" "testinguser created on $ip"
 
+  # the defaults of a new server since 2.2.0, for the log and Discord
+  local defaults
+  defaults=$(vps_ssh "$ip" 'V=$(grep ^VERSION= /root/.env | cut -d\" -f2); [ "$(printf "%s\n" 2.2.0 "${V%-beta}" | sort -V | head -n1)" = 2.2.0 ] || exit 0
+    C=/etc/openpanel/openpanel/conf/openpanel.config; grep -q "^template=graphite" $C || echo "theme is not Graphite"
+    for i in $(seq 12); do podman ps --format "{{.Names}}" | grep -qx gavran && break; sleep 10; done
+    podman ps --format "{{.Names}}" | grep -qx gavran || echo "gavran is not running"
+    podman ps --format "{{.Names}}" | grep -qx phpmyadmin && echo "phpmyadmin is running"
+    podman ps --format "{{.Names}} {{.Image}}" | grep gavran >&2' 2>>"$RUN_DIR/${os}.log")
+  if [[ -n "$defaults" ]]; then
+    os_log "$os" "ERROR: defaults of a new server: $defaults"
+    send_discord "❌ [$os] defaults of a new server on $ip: $defaults"
+  else
+    os_log "$os" "defaults of a new server are right"
+  fi
+
   pw_out=$(cd "$SCRIPT_DIR" && BASE_URL="$PANEL_URL" PANEL_USERNAME="testinguser" PANEL_PASSWORD="testingpassword" \
     npx playwright test -c openpanel/playwright.config.ts --project=login --reporter=line 2>&1 &&
     BASE_URL="$PANEL_URL" PANEL_USERNAME="testinguser" PANEL_PASSWORD="testingpassword" \
