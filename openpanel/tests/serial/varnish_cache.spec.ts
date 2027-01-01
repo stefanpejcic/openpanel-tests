@@ -67,8 +67,7 @@ test('should show domains table and enable Varnish', async ({ page }) => {
   await expect(toggleButton).toHaveAttribute('aria-checked', 'false');
   await toggleButton.click();
   await page.waitForLoadState('networkidle');
-  const alert = page.locator('[id^="alert-"]:not(#alert-stack)');
-  await expect(alert).toContainText(`Varnish cache is now On for domain ${domainName}`, { timeout: 10_000 });
+  await expect(page.getByRole('alert').filter({ hasText: `Varnish cache is now On for domain ${domainName}` })).toBeVisible({ timeout: 10_000 });
 
   // create test files
   await page.goto(`/file-manager/edit-file/${DOMAIN}/test.txt?editor=text&new=true`);
@@ -148,8 +147,7 @@ test('should disable Varnish for domain', async ({ page }) => {
   await toggleButton.click();
   await page.waitForLoadState('networkidle');
   
-  const alert = page.locator('[id^="alert-"]:not(#alert-stack)');
-  await expect(alert).toContainText(`Varnish cache is now Off for domain ${domainName}`, { timeout: 10_000 });
+  await expect(page.getByRole('alert').filter({ hasText: `Varnish cache is now Off for domain ${domainName}` })).toBeVisible({ timeout: 10_000 });
   
   await expect.poll(() => varnishHeaders(page, 'test2.txt'), { timeout: 60_000, intervals: [2000] }).toBe(false);
 });
