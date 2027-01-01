@@ -5,7 +5,7 @@ import { panelFetch, trashItems, writeFile } from './lib/panel';
 // "Run fewer PHP versions" on PHP > Domains: which domains it offers to move, and that nothing moves before the click
 
 const DOMAIN = 'extras.tests.openpanel.org';
-const OLD = '8.4';
+let OLD = '8.4';
 
 test.describe.configure({ mode: 'serial', timeout: 5 * 60_000 });
 test.beforeAll(async ({ browser }, testInfo) => ensureDomains(browser, testInfo, DOMAIN));
@@ -36,15 +36,17 @@ test.afterAll(async ({ browser }, testInfo) => {
 
 test('a version only one domain uses is offered to be emptied, nothing moves by itself', async ({ page }) => {
   first = await version(page);
-  test.skip(first === OLD || !first, `${DOMAIN} is already on ${OLD}`);
-  // only versions with up to 3 domains are offered, in the full suite other specs can be on this one too
-  const current = (await page.locator('#php-domains-table tbody tr td:nth-child(3)').allInnerTexts()).map(t => t.match(/\d+\.\d+/)?.[0] ?? '');
-  const others = current.filter(v => v === OLD).length;
-  // a site on an older version is offered to move to this one, which then can't be emptied
-  const older = current.filter(v => v && parseFloat(v) < parseFloat(OLD)).length;
-  if (others > 2 || older) first = '';
-  test.skip(older > 0, `${older} domains are on a version older than ${OLD}`);
-  test.skip(others > 2, `${others} other domains are on ${OLD}`);
+  const rows = page.locator('#php-domains-table tbody tr');
+  const used = (await rows.locator('td:nth-child(3)').allInnerTexts()).map(t => t.match(/\d+\.\d+/)?.[0] ?? '').filter(Boolean);
+  const num = (v: string) => v.split('.').reduce((a, b) => a * 100 + Number(b), 0);
+  // a site on an older version is offered to move to ours, which then can't be emptied, so ours has to be the oldest one
+  const lowest = Math.min(...used.map(num));
+  if (lowest <= num(OLD)) {
+    const installed = (await rows.filter({ hasText: DOMAIN }).locator('select option').allInnerTexts()).map(t => t.match(/\d+\.\d+/)?.[0] ?? '').filter(Boolean);
+    OLD = installed.filter(v => num(v) < lowest).sort((a, b) => num(b) - num(a))[0] ?? '';
+  }
+  if (!OLD) first = '';
+  test.skip(!OLD, 'no installed version is older than the ones in use');
   await setVersion(page, OLD);
   await expect.poll(async () => (await suggestion(page))?.from ?? '', { timeout: 120_000, intervals: [5000] }).toBe(OLD);
   const s = await suggestion(page);
@@ -55,7 +57,7 @@ test('a version only one domain uses is offered to be emptied, nothing moves by 
 
 test('a site that asks for the old version is left alone', async ({ page }) => {
   test.skip(first === OLD || !first, 'no suggestion to check');
-  await writeFile(page, `${DOMAIN}/composer.json`, '{"require":{"php":"~8.4.0"}}');
+  await writeFile(page, `${DOMAIN}/composer.json`, `{"require":{"php":"~${OLD}.0"}}`);
   expect(await suggestion(page)).toBeUndefined();
   await trashItems(page, DOMAIN, [{ name: 'composer.json' }]);
   expect((await suggestion(page))?.from).toBe(OLD);
