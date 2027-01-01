@@ -156,9 +156,7 @@ test('edit cpu, ram and toggle container state for all rows', async ({ page }) =
 
   for (let i = 0; i < count; i++) {
     const row = rows.nth(i);
-    // cron (ofelia) restart-loops on an account with no cron jobs, so a live limit change can hit it mid-restart
     const service = (await row.locator('form[action^="/containers/cpu/"]').getAttribute('action'))?.split('/').pop();
-    if (service === 'cron') continue;
     // restart-loops on kernel 6.19+, so the panel can't change it, https://github.com/stefanpejcic/OpenPanel/issues/1205
     if (service === 'mongodb') continue;
     // starts only once the account has an onion domain, domains-add writes the torrc it mounts

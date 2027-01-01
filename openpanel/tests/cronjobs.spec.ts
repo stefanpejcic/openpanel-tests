@@ -9,7 +9,7 @@ const RUN = process.env.TEST_RUN_ID || Math.random().toString(36).slice(2, 8);
 const JOB = `curl job ${RUN}`;
 const UPDATED_JOB = `updated description ${RUN}`;
 const COMMAND = 'curl https://google.com > /var/www/html/cron-test.txt';
-const INITIAL_SCHEDULE = '@every 5s';
+const INITIAL_SCHEDULE = '* * * * *';
 
 function jobRow(page: Page, name: string) {
   return page.locator('#cronjobs-table tbody tr').filter({
@@ -80,6 +80,8 @@ test('create job', async ({ page }) => {
 });
 
 test('view logs', async ({ page }) => {
+  // jobs start once a minute, so the first run can be over a minute away
+  test.setTimeout(150_000);
   await jobTable(page);
   const row = jobRow(page, JOB);
   await expect(row).toBeVisible();
@@ -88,11 +90,9 @@ test('view logs', async ({ page }) => {
   await row.locator('a[href^="/cronjobs/logs?job="]').click();
   await expect(page).toHaveURL(/\/cronjobs\/logs(?:\?|$)/);
 
-  // container logs are cached 60s per `lines` value, so bump it each poll to always get a fresh read
-  let lines = 1000;
   await expect.poll(async () => {
     const response = await page.request.get('/cronjobs/log', {
-      params: { job: JOB, lines: String(lines++) },
+      params: { job: JOB, lines: '1000' },
     });
     if (!response.ok()) return 0;
     const body: unknown = await response.json();
@@ -100,20 +100,19 @@ test('view logs', async ({ page }) => {
     return body.filter((entry: any) =>
       String(entry.log ?? entry.message ?? entry.msg ?? '').includes(JOB)
     ).length;
-  }, { timeout: 30_000, intervals: [1_000, 2_000, 3_000] }).toBeGreaterThan(0);
+  }, { timeout: 120_000, intervals: [2_000, 5_000] }).toBeGreaterThan(0);
 
   // The log page's table/dropdown structure isn't present in the provided HTML.
   // Verify its route and the underlying job-specific log data above.
 });
 
 test('logs page shows the lines in time', async ({ page }) => {
-  // podman reads a busy log for longer than the panel waits, the page then had an error instead of the lines
   const answer = page.waitForResponse(r => r.url().includes('/cronjobs/log?'));
   await page.goto('/cronjobs/logs');
   const res = await answer;
   expect(res.status()).toBe(200);
   await expect(page.getByText('entries shown')).toBeVisible();
-  await expect(page.getByText('Failed to fetch container log')).toHaveCount(0);
+  await expect(page.getByText('Failed to fetch the log')).toHaveCount(0);
 
   // more lines never bring fewer of them
   const count = async (lines: number) => (await (await page.request.get('/cronjobs/log', { params: { lines } })).json()).length;
@@ -136,7 +135,7 @@ test('edit as file', async ({ page }) => {
   const blockEnd = end === -1 ? before.length : end;
   const block = before.slice(start, blockEnd);
   expect(block).toMatch(/^schedule\s*=.*$/m);
-  const updatedBlock = block.replace(/^schedule\s*=.*$/m, 'schedule = * * * * * *');
+  const updatedBlock = block.replace(/^schedule\s*=.*$/m, 'schedule = */2 * * * *');
   const after = before.slice(0, start) + updatedBlock + before.slice(blockEnd);
 
   await page.locator('.CodeMirror').evaluate((el: any, value) => {
@@ -147,13 +146,13 @@ test('edit as file', async ({ page }) => {
   await expect(page.getByText('Crons file saved successfully!')).toBeVisible();
 
   await jobTable(page);
-  await expect(jobRow(page, JOB)).toContainText('* * * * * *');
+  await expect(jobRow(page, JOB)).toContainText('*/2 * * * *');
 });
 
 test('edit job', async ({ page }) => {
   await jobTable(page);
   const edits: { field: string; value: string; select?: boolean }[] = [
-    { field: 'schedule', value: '0 0 * * * *' },
+    { field: 'schedule', value: '0 * * * *' },
     { field: 'container', value: 'php-fpm-8.4', select: true },
     { field: 'command', value: 'curl https://google.com' },
     { field: 'comment', value: UPDATED_JOB },
@@ -187,8 +186,6 @@ test('edit job', async ({ page }) => {
 });
 
 test('delete job', async ({ page }) => {
-  // the last job's delete also stops the cron container, which waits for the account's other compose operations
-  test.setTimeout(120_000);
   await jobTable(page);
   const row = jobRow(page, UPDATED_JOB);
   await expect(row).toBeVisible();
@@ -198,7 +195,7 @@ test('delete job', async ({ page }) => {
   const confirm = row.locator('button[title="Confirm"]');
   await expect(confirm).toBeVisible();
   await confirm.click();
-  await expect(page.getByText('Cron job was successfully deleted.')).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText('Cron job was successfully deleted.')).toBeVisible();
   await jobList(page);
   await expect(jobRow(page, UPDATED_JOB)).toHaveCount(0);
 });
@@ -211,7 +208,7 @@ test('bulk actions', async ({ page }) => {
     await page.goto('/cronjobs/new');
     await page.locator('#container').selectOption('php-fpm-8.5');
     await page.getByRole('radio', { name: /custom/i }).check();
-    await page.locator('#schedule').fill('0 0 3 * * *');
+    await page.locator('#schedule').fill('0 3 * * *');
     await page.locator('#command').fill('echo bulk');
     await page.locator('#comment').fill(name);
     await page.getByRole('button', { name: /schedule cronjob/i }).click();
@@ -232,8 +229,8 @@ test('bulk actions', async ({ page }) => {
   for (const name of jobs) await expect(status(name)).toHaveAttribute('data-sort-value', '1');
 
   await bulkSelect(page, jobs);
-  await bulkRun(page, 'schedule', '0 30 4 * * *');
-  for (const name of jobs) await expect(jobRow(page, name).locator('[data-sort-col="schedule"]')).toHaveText('0 30 4 * * *');
+  await bulkRun(page, 'schedule', '30 4 * * *');
+  for (const name of jobs) await expect(jobRow(page, name).locator('[data-sort-col="schedule"]')).toHaveText('30 4 * * *');
 
   await bulkSelect(page, jobs);
   await bulkRun(page, 'delete');
