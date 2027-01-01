@@ -38,8 +38,12 @@ test('a version only one domain uses is offered to be emptied, nothing moves by 
   first = await version(page);
   test.skip(first === OLD || !first, `${DOMAIN} is already on ${OLD}`);
   // only versions with up to 3 domains are offered, in the full suite other specs can be on this one too
-  const others = (await page.locator('#php-domains-table tbody tr td:nth-child(3)').allInnerTexts()).filter(t => t.includes(OLD)).length;
-  if (others > 2) first = '';
+  const current = (await page.locator('#php-domains-table tbody tr td:nth-child(3)').allInnerTexts()).map(t => t.match(/\d+\.\d+/)?.[0] ?? '');
+  const others = current.filter(v => v === OLD).length;
+  // a site on an older version is offered to move to this one, which then can't be emptied
+  const older = current.filter(v => v && parseFloat(v) < parseFloat(OLD)).length;
+  if (others > 2 || older) first = '';
+  test.skip(older > 0, `${older} domains are on a version older than ${OLD}`);
   test.skip(others > 2, `${others} other domains are on ${OLD}`);
   await setVersion(page, OLD);
   await expect.poll(async () => (await suggestion(page))?.from ?? '', { timeout: 120_000, intervals: [5000] }).toBe(OLD);
