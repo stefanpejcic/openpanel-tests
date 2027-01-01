@@ -34,6 +34,8 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     ignoreHTTPSErrors: true,
+    // a button that is gone fails after a minute, not at the end of a 10 minute test
+    actionTimeout: 60_000,
   },
 
   projects: [

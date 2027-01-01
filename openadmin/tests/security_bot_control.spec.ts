@@ -312,7 +312,11 @@ test('a reseller sees only their own domains and can not change the module or th
     expect(mine.rate_limit).toBe(admin.rate_limit);
 
     if (admin.module_enabled) {
-      await reseller.locator('input[x-model="query"]').first().fill('bot');
+      await expect(async () => {
+        await reseller.keyboard.press('Control+k');
+        await expect(reseller.locator('#searchInput')).toBeFocused({ timeout: 1_000 });
+      }).toPass({ timeout: 15_000 });
+      await reseller.locator('#searchInput').fill('bot');
       await expect(reseller.getByRole('link', { name: /AI & Bot Control/ }).first()).toBeVisible();
       const csrf = await reseller.locator('input[name="csrf_token"]').first().inputValue();
       await reseller.request.post('/security/bot-control', {

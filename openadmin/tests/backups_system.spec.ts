@@ -12,8 +12,8 @@ test('system backups page loads with Backups/Runs/Settings tabs', async ({ page 
   await expect(page).toHaveURL(/backups\/system/);
 
   await expect(page.getByRole('heading', { name: 'System Backups' })).toBeVisible();
-  for (const tab of ['Backups', 'Runs', 'Settings']) {
-    await expect(page.getByRole('tab', { name: tab })).toBeVisible();
+  for (const tab of ['', 'Runs', 'Settings']) {
+    await expect(page.locator(`.side-nav [data-view="${tab.toLowerCase()}"]`)).toBeVisible();
   }
   await expect(page.getByRole('button', { name: 'Run Backup Now' })).toBeVisible();
 
@@ -55,8 +55,8 @@ test('search filters the backups table', async ({ page }) => {
 
 test('runs tab lists run history or shows the empty state', async ({ page }) => {
   await page.goto('/backups/system#runs');
-  await page.getByRole('tab', { name: 'Runs' }).click();
-  await expect(page).toHaveURL(/#runs/);
+  await page.locator('.side-nav [data-view="runs"]').click();
+  await expect(page).toHaveURL(/tab=runs/);
 
   const rows = page.locator('table tbody tr');
   const count = await rows.count();
@@ -72,7 +72,7 @@ test('runs tab lists run history or shows the empty state', async ({ page }) => 
 
 test('settings tab saves and restores destination and retention', async ({ page }) => {
   await page.goto('/backups/system#settings');
-  await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.locator('.side-nav [data-view="settings"]').click();
 
   const destinationInput = page.locator('#destination');
   const retentionInput = page.locator('#retention_days');

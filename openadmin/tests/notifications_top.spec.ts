@@ -212,7 +212,7 @@ test('every notification is open and the list follows the click, the scroll, the
   await expect(picked).toHaveAttribute('data-n', (await id(0))!);
 });
 
-test('the bar for selected notifications is as wide as the list', async ({ page }) => {
+test('the bar for selected notifications fits over the list', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/notifications');
   const boxes = page.locator('#notifications_table tbody input.bulk-select-box');
@@ -221,6 +221,6 @@ test('the bar for selected notifications is as wide as the list', async ({ page 
   const bar = page.locator('#bulk-actions-bar');
   await expect(bar).toBeVisible();
   const list = (await page.locator('[data-bulk-box]').boundingBox())!;
-  await expect.poll(async () => Math.round((await bar.boundingBox())!.width)).toBe(Math.round(list.width));
+  await expect.poll(async () => { const b = (await bar.boundingBox())!; return b.x >= list.x - 1 && b.x + b.width <= list.x + list.width + 1; }).toBe(true);
   expect(await bar.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
 });

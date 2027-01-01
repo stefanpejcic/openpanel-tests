@@ -16,8 +16,8 @@ test('user backups page loads with Settings/Configuration/Runs tabs and a schedu
   await expect(page).toHaveURL(/backups\/user/);
 
   await expect(page.getByRole('heading', { name: 'User Backups' })).toBeVisible();
-  for (const tab of ['Settings', 'Configuration', 'Runs']) {
-    await expect(page.getByRole('tab', { name: tab })).toBeVisible();
+  for (const tab of ['', 'Configuration', 'Runs']) {
+    await expect(page.locator(`.side-nav [data-view="${tab.toLowerCase()}"]`)).toBeVisible();
   }
 
   const badge = page.locator('dt:has-text("Schedule:") + span');
@@ -38,7 +38,7 @@ test('settings tab shows the current schedule choice', async ({ page }) => {
 
 test('configuration tab restores and saves the default backup.env', async ({ page }) => {
   await page.goto('/backups/user#configuration');
-  await page.getByRole('tab', { name: 'Configuration' }).click();
+  await page.locator('.side-nav [data-view="configuration"]').click();
 
   // the raw backup.env sits behind the Advanced toggle, the tab opens on the form
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
@@ -65,7 +65,7 @@ test('runs tab shows run log or the empty state, gated Run Backup Now by schedul
   const scheduleChoice = await page.locator('#schedule_choice').inputValue();
 
   await page.goto('/backups/user#runs');
-  await page.getByRole('tab', { name: 'Runs' }).click();
+  await page.locator('.side-nav [data-view="runs"]').click();
 
   const runButton = page.getByRole('button', { name: 'Run Backup Now' });
   if (scheduleChoice === 'disabled') {

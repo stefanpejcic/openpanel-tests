@@ -163,7 +163,7 @@ test('dashboard summary json has the os, kernel and update rows', async ({ page 
   for (const id of ['os', 'kernel', 'os_updates']) {
     expect(j[id], id).toBeTruthy();
     expect(['ok', 'todo', 'optional', 'unknown']).toContain(j[id].status);
-    expect(LABELS).toContain(j[id].label);
+    expect(j[id].now, id).toBeTruthy();
   }
 });
 

@@ -45,7 +45,7 @@ test('check updates page', async ({ page, context }) => {
 test('update preferences are saved and the original is put back', async ({ page }) => {
   await page.goto('/settings/updates');
   const picked = page.locator('input[name="preference"]:checked');
-  const pick = (value: string) => page.locator(`input[name="preference"][value="${value}"]`).check();
+  const pick = (value: string) => page.locator(`input[name="preference"][value="${value}"]`).check({ force: true });
   // exact, the unsaved changes bar adds a Save changes button too
   const saveBtn = page.getByRole('button', { name: 'Save', exact: true });
   const original = await picked.inputValue();

@@ -44,7 +44,7 @@ test('dark mode', async ({ page }) => {
 
   await page.locator('#user-btn-info').click();
 
-  // Light, Dark and Split radios, whichever was picked last is restored at the end
+  // Light and Dark radios, whichever was picked last is restored at the end
   const modes = page.locator('#theme-modes');
   await expect(modes).toBeVisible();
   const html = page.locator('html');
@@ -63,15 +63,11 @@ test('dark mode', async ({ page }) => {
     await expect(html).toHaveClass(/(^|\s)dark(\s|$)/);
     await expect(html).not.toHaveClass(/theme-split/);
 
-    await pick('split');
-    await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/);
-    await expect(html).toHaveClass(/theme-split/);
-    await expect(sidebar).toHaveClass(/(^|\s)dark(\s|$)/);
-
     await pick('light');
     await expect(html).not.toHaveClass(/(^|\s)dark(\s|$)/);
     await expect(html).not.toHaveClass(/theme-split/);
-    await expect(sidebar).not.toHaveClass(/(^|\s)dark(\s|$)/);
+    // the frame around the page stays dark in both
+    await expect(sidebar).toBeVisible();
 
     // the choice survives a reload
     await pick('dark');

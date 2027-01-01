@@ -94,7 +94,7 @@ test('a system backup goes to the destination set in Settings', async ({ page })
   const original = await destination.inputValue();
   const setDestination = async (value: string) => {
     await page.goto('/backups/system#settings');
-    await page.getByRole('tab', { name: 'Settings' }).click();
+    await page.locator('.side-nav [data-view="settings"]').click();
     await destination.fill(value);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('alert').first()).toContainText(/Backup settings saved/);

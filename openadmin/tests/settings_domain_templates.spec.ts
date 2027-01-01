@@ -26,6 +26,10 @@ for (const config of testConfigs) {
     const saveButton = page.getByRole('button', { name: 'Save Files' });
     const successMsg = page.getByText(/Templates? updated successfully/);
 
+    // a page opens in its preview, the code is behind Edit
+    const edit = async () => { if (await textarea.isHidden()) await page.locator('.pv', { has: textarea }).getByRole('button', { name: 'Edit', exact: true }).click(); };
+    await edit();
+
     // EDIT AND SAVE
     const originalValue = await textarea.inputValue();
     await textarea.fill(originalValue + comment);
@@ -35,6 +39,7 @@ for (const config of testConfigs) {
     await expect(textarea).toHaveValue(new RegExp(comment));
 
     // RESTORE AND SAVE
+    await edit();
     await page.getByRole('button', { name: 'Restore Default' }).nth(config.restoreIndex).click();
     await expect(textarea).not.toHaveValue(new RegExp(comment));
     await saveButton.click();

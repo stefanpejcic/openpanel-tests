@@ -59,7 +59,6 @@ for (const path of ['/services/limits', '/domains', '/plans', '/settings/locales
 test('the steps for the menu follow the menu style', async ({ page }) => {
   await openTour(page);
   await expect(page.locator('#server-menu')).toHaveCount(1);
-  const modern = (await page.locator('#page-tabs').count()) > 0;
   const seen: string[] = [];
   for (let n = 0; n < 20; n++) {
     const title = page.locator('.driver-popover-title');
@@ -70,5 +69,4 @@ test('the steps for the menu follow the menu style', async ({ page }) => {
   }
   expect(seen).toContain('Main menu');
   expect(seen).toContain('Server');
-  expect(seen.includes('Dashboard tabs')).toBe(modern);
 });

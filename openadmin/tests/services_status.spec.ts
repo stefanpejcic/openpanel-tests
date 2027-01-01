@@ -13,11 +13,11 @@ test('services page lists services with search and edit-services link', async ({
 test('search filters the services table', async ({ page }) => {
   await page.goto('/services');
 
-  const rows = page.locator('#exiting_users tbody tr:not([data-cluster-node])');
+  const rows = page.locator('#exiting_users tbody tr:has(td:nth-child(3)):not([data-cluster-node])');
   const count = await rows.count();
   test.skip(count === 0, 'No services detected on this environment');
 
-  const fullName = (await rows.first().locator('td').nth(1).innerText()).trim();
+  const fullName = (await rows.first().locator('td').filter({ hasText: /\S/ }).first().innerText()).trim();
   const firstName = fullName.split(/\s+/)[0];
   await page.locator('input[x-model="searchQuery"]').fill(firstName);
   await page.waitForTimeout(150);
@@ -37,7 +37,8 @@ test('each service row exposes start/stop and restart actions', async ({ page })
   // a cluster master shows one row per service with a column per server, the real name sits under the service name
   const pivot = realNameIdx < 0;
 
-  const rows = table.locator('tbody tr');
+  // the names of the groups are rows too
+  const rows = table.locator('tbody tr:has(td:nth-child(3))');
   const count = await rows.count();
 
   test.skip(count === 0, 'No services detected on this environment');
@@ -88,7 +89,7 @@ test('monitored services link to notifications settings', async ({ page }) => {
 test('stop and start a service from its row', async ({ page }) => {
   test.setTimeout(300_000);
   const name = 'openadmin_ftp';
-  const row = () => page.locator('#exiting_users tbody tr:not([data-cluster-node])').filter({ has: page.getByRole('button', { name: new RegExp(`(Start|Stop) ${name}$`, 'i') }) }).first();
+  const row = () => page.locator('#exiting_users tbody tr:has(td:nth-child(3)):not([data-cluster-node])').filter({ has: page.getByRole('button', { name: new RegExp(`(Start|Stop) ${name}$`, 'i') }) }).first();
   await page.goto('/services');
   test.skip(await row().count() === 0, 'no FTP service row');
   const act = async (verb: 'Stop' | 'Start') => {

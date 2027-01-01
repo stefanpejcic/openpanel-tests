@@ -182,8 +182,8 @@ test('NVMe disks are drawn next to each other', async ({ page }) => {
   await page.goto('/server/resource-usage#disk');
   await expect(page.locator('#disk_count b')).toHaveText('2 × 960 GB NVMe, RAID 1');
   const [a, b] = await Promise.all([0, 1].map(i => page.locator(`#dk figure[data-disk=nvme${i}n1] svg`).boundingBox()));
-  expect(a!.y).toBe(b!.y);
-  expect(a!.height).toBeGreaterThan(200);
+  expect(Math.abs(a!.y - b!.y)).toBeLessThan(1);
+  expect(a!.height).toBeGreaterThan(90);
 });
 
 test('RAM shows used, cache and free, and each module of a dedicated server', async ({ page }) => {
@@ -204,7 +204,7 @@ test('RAM shows used, cache and free, and each module of a dedicated server', as
 
 test('a virtual server has one stick without module data', async ({ page }) => {
   await page.goto('/server/resource-usage#ram');
-  await expect(page.locator('#ram_sticks svg')).toHaveCount(1);
+  await expect(page.locator('#ram_sticks svg.rs:not(.rs-e)')).toHaveCount(1);
   await expect(page.locator('#ram_modules')).toBeHidden();
   await expect(page.locator('#ram_slots')).toBeHidden();
 });

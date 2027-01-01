@@ -27,7 +27,7 @@ async function saveField(page: Page, name: string, value: string) {
 }
 
 async function domainAction(page: Page, action: string) {
-  await page.goto('/domains');
+  await page.goto(`/domains?q=${DOMAIN}`);
   const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
   return page.request.post(`/domains/${action}/toggle`, { form: { csrf_token: csrf, domain_name: DOMAIN }, headers: { Referer: page.url() } });
 }
@@ -37,7 +37,7 @@ test.beforeAll(async ({ browser }, testInfo) => {
   test.setTimeout(180_000);
   const ctx = await browser.newContext(testInfo.project.use as any);
   const page = await ctx.newPage();
-  await page.goto('/domains');
+  await page.goto(`/domains?q=${DOMAIN}`);
   if (await page.getByText(DOMAIN, { exact: true }).count()) {
     const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
     await page.request.post('/domains/delete/toggle', { form: { csrf_token: csrf, domain_name: DOMAIN }, headers: { Referer: page.url() }, timeout: 120_000 }).catch(() => null);

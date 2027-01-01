@@ -48,7 +48,7 @@ test('the DNS zone list sorts by every column and keeps the search', async ({ pa
     await expect(page.locator('main thead').getByRole('link', { name: new RegExp(`^${label}\\s*, sorted ascending`) })).toBeVisible();
   }
   await page.goto('/domains/dns?sort=domain&direction=desc');
-  const names = await rows.locator('td:first-child a').allInnerTexts();
+  const names = await rows.locator('a[href^="/domains/dns/"].punycode').allInnerTexts();
   expect(names).toEqual([...names].sort().reverse());
   await page.getByRole('searchbox', { name: 'Search domains' }).fill(names[0]);
   await expect(page).toHaveURL(/q=/);
@@ -60,7 +60,7 @@ test('no row shows between the top bar and a table head that stays in view', asy
   await page.setViewportSize({ width: 1440, height: 500 });
   await page.goto('/domains/dns');
   await page.mouse.move(900, 300);
-  await page.mouse.wheel(0, 250);
+  await page.mouse.wheel(0, 450);
   await expect.poll(() => page.evaluate(() => {
     const cell = document.querySelector('main thead.op-head th');
     return cell ? document.getElementById('header')!.getBoundingClientRect().bottom - cell.getBoundingClientRect().top : -1;

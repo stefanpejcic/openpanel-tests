@@ -297,7 +297,6 @@ test('test tabs', async ({ page }) => {
     ['Change password', 'input[name="new_password"]'],
     ['Change email address', 'input[name="new_email"]'],
     ['Change IP address', 'select[name="new_ip"]'],
-    ['Change plan', 'select[name="plan_id"]'],
   ]) {
     const button = overviewPanel.locator(`button[aria-label="${pencil}"]`);
     const card = button.locator('xpath=ancestor::div[@x-data][1]');
@@ -307,6 +306,13 @@ test('test tabs', async ({ page }) => {
     await card.getByRole('button', { name: 'Cancel' }).click();
     await expect(card.locator(field)).toBeHidden();
   }
+  // the plans are cards in a dialog, the current one is picked
+  await overviewPanel.locator('button[aria-label="Change plan"]').locator('xpath=ancestor::div[@x-data][1]').hover();
+  await overviewPanel.locator('button[aria-label="Change plan"]').click();
+  const plans = page.getByRole('dialog', { name: 'Change plan' });
+  await expect(plans.locator('input[name="plan_id"]:checked')).toHaveCount(1);
+  await plans.getByRole('button', { name: 'Cancel' }).click();
+  await expect(plans).toBeHidden();
   await expect(nav.getByText('Edit', { exact: true })).toHaveCount(0);
 
   console.log('inline edit fields ok');
@@ -403,11 +409,11 @@ test('test tabs', async ({ page }) => {
 
   await expect(activityPanel).toBeVisible();
 
-  const activityLink = activityPanel.locator(
-    'a[href="/json/user-activity/pwaausers?raw=true"]'
-  );
-
-  await expect(activityLink).toBeVisible();
+  // the whole log as it is on the server, in the same place as the table
+  await activityPanel.getByRole('button', { name: 'Raw', exact: true }).click();
+  await expect(activityPanel.getByLabel('Raw log')).not.toBeEmpty();
+  await activityPanel.getByRole('button', { name: 'Formatted' }).click();
+  await expect(activityPanel.locator('table').first()).toBeVisible();
 
   console.log('activity tab ok');
 
@@ -421,11 +427,11 @@ test('test tabs', async ({ page }) => {
 
   await expect(loginPanel).toBeVisible();
 
-  const loginLogLink = loginPanel.locator(
-    'a[href="/json/user-logins/pwaausers?raw=true"]'
-  );
-
-  await expect(loginLogLink).toBeVisible();
+  // the whole log as it is on the server, in the same place as the table
+  await loginPanel.getByRole('button', { name: 'Raw', exact: true }).click();
+  await expect(loginPanel.getByLabel('Raw log')).not.toBeEmpty();
+  await loginPanel.getByRole('button', { name: 'Formatted' }).click();
+  await expect(loginPanel.locator('table').first()).toBeVisible();
 
   console.log('login log tab ok');
 });
@@ -434,9 +440,12 @@ test('test tabs', async ({ page }) => {
 test('toggle columns', async ({ page }) => {
   await navigateToUsersPage(page);
 
-  await page.getByRole('button', { name: 'Show Columns' }).click();
-
   const rows = page.locator('ul[aria-labelledby="dropdownToggleButton"] li');
+  // the menu opens once the page's script has run
+  await expect(async () => {
+    if (await rows.first().isHidden()) await page.getByRole('button', { name: 'Show Columns' }).click();
+    await expect(rows.first()).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
 
   const count = await rows.count();
 
@@ -449,7 +458,8 @@ test('toggle columns', async ({ page }) => {
     if (!xModel) continue;
 
     const columnKey = xModel.replace('columns.', '');
-    const th = page.locator(`th[x-show="columns.${columnKey}"]`);
+    // the log in link and the actions have no column of their own
+    const th = page.locator(`#exiting_users th[x-show="columns.${columnKey}"], tbody tr:first-child .op-acts [x-show="columns.${columnKey}"]`).first();
 
     const initialState = await checkbox.isChecked();
 

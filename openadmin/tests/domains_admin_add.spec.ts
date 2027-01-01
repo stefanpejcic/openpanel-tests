@@ -11,18 +11,18 @@ const stamp = Date.now() % 100000;
 const DOMAIN = `pwadm${stamp}.example.com`;
 
 async function add(page: Page, form: Record<string, string>) {
-  await page.goto('/domains');
+  await page.goto(`/domains?q=${DOMAIN}`);
   const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
   const r = await page.request.post('/domains/add', { form: { csrf_token: csrf, ...form }, headers: { Referer: page.url() }, timeout: 180_000, maxRedirects: 0 });
   expect(r.status()).toBeLessThan(400);
-  await page.goto('/domains');
+  await page.goto(`/domains?q=${DOMAIN}`);
 }
 
 test.afterAll(async ({ browser }, testInfo) => {
   test.setTimeout(180_000);
   const ctx = await browser.newContext(testInfo.project.use as any);
   const page = await ctx.newPage();
-  await page.goto('/domains');
+  await page.goto(`/domains?q=${DOMAIN}`);
   const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
   await page.request.post('/domains/delete/toggle', { form: { csrf_token: csrf, domain_name: DOMAIN }, headers: { Referer: page.url() }, timeout: 120_000 }).catch(() => null);
   await ctx.close();
@@ -48,7 +48,7 @@ test('a name that is not a domain is refused', async ({ page }) => {
 });
 
 test('a docroot outside /var/www/html is refused on Enterprise', async ({ page }) => {
-  await page.goto('/domains');
+  await page.goto(`/domains?q=${DOMAIN}`);
   test.skip(!(await page.content()).includes('Enterprise license'), 'custom docroots are an Enterprise feature');
   for (const docroot of ['/etc/pw', '/var/www/html/', '/var/www/html/../../etc']) {
     await add(page, { domain: DOMAIN, username: PANEL_USER, docroot });

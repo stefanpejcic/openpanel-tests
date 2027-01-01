@@ -97,7 +97,7 @@ test.afterAll(async ({ browser }, testInfo) => {
   const page = await ctx.newPage();
   // with its emails, or the domain's mail folder is left behind as a mailbox without an account
   await api(page, '/emails/api/delete', { emails: [EMAIL], delete_emails: true }).catch(() => {});
-  await page.goto('/domains');
+  await page.goto(`/domains?q=${DOMAIN}`);
   const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
   await page.request.post('/domains/delete/toggle', { form: { csrf_token: csrf, domain_name: DOMAIN }, headers: { Referer: page.url() } });
   await ctx.close();

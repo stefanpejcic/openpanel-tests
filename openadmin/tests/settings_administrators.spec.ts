@@ -67,10 +67,11 @@ test('create, inspect, and delete a new administrator (Enterprise only)', async 
   // delete the test administrator we just created
   // the new row is last, right under the "created" toast, center it so the click doesn't scroll and close the menu
   await row.locator('button.account-menu-btn').evaluate(el => el.scrollIntoView({ block: 'center' }));
-  await page.waitForTimeout(500);
-  await row.locator('button.account-menu-btn').click();
   const dropdown = page.locator('#account-menu');
-  await expect(dropdown).toBeVisible();
+  await expect(async () => {
+    if (await dropdown.isHidden()) await row.locator('button.account-menu-btn').click();
+    await expect(dropdown).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(dropdown.getByRole('menuitem', { name: 'Delete', exact: true })).toBeVisible();
 
   // posts what the Delete item would, a click can scroll and the menu closes on any scroll

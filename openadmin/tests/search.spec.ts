@@ -1,12 +1,18 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
-// The sidebar search box (#searchInput) debounces 300ms then queries
-// /search/pages, /search/users, /search/websites in parallel and renders
-// matching results into #filteredDropdown in place of the menu -- present on every page.
+// The search opens over the page with Ctrl+K or the field in the top bar. It debounces 300ms then queries
+// /search/pages, /search/users, /search/websites in parallel and renders the results into #filteredDropdown.
+async function openSearch(page: Page) {
+  await expect(async () => {
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('#searchInput')).toBeFocused({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}
 
 test('searching a known page surfaces it in the dropdown and navigates on click', async ({ page }) => {
   await page.goto('/dashboard');
 
+  await openSearch(page);
   await page.locator('#searchInput').fill('Firewall');
   const dropdown = page.locator('#filteredDropdown');
   await expect(dropdown).toBeVisible({ timeout: 5000 });
@@ -26,6 +32,7 @@ test('searching an existing username surfaces a user result', async ({ page }) =
   const search = page.locator('#searchInput');
   const dropdown = page.locator('#filteredDropdown');
 
+  await openSearch(page);
   await expect(search).toBeVisible();
 
   await search.fill('testinguser');
@@ -75,6 +82,7 @@ test('searching an existing website surfaces a website result', async ({ page })
   const search = page.locator('#searchInput');
   const dropdown = page.locator('#filteredDropdown');
 
+  await openSearch(page);
   await expect(search).toBeVisible();
 
   await search.fill(siteName);
@@ -94,63 +102,50 @@ test('searching an existing website surfaces a website result', async ({ page })
   );
 });
 
-test('results take the place of the menu, clearing the search brings it back', async ({ page }) => {
+test('the search opens over the page, arrows and Enter open a result, Escape closes it', async ({ page }) => {
   await page.goto('/dashboard');
-
   const search = page.locator('#searchInput');
   const dropdown = page.locator('#filteredDropdown');
-  const menu = page.locator('#top-menu');
+  await expect(search).toBeHidden();
 
-  await expect(search).toBeVisible();
-
-  // Search for something specific.
-  await search.fill('Firewall');
-
-  await expect(dropdown).toBeVisible();
-  await expect(
-    dropdown.getByRole('link', { name: /Firewall/i }).first()
-  ).toBeVisible();
-
-  await expect(menu).toBeHidden();
-
-  await search.fill('');
-  await expect(dropdown).toBeHidden();
-  await expect(menu).toBeVisible();
-
+  await openSearch(page);
+  await expect(page.locator('#op-pal-home li').first(), 'something to start from before typing').toBeVisible();
   await search.fill('zzznomatchzzz');
   await expect(page.locator('#sidebar-search-box').getByText('No results')).toBeVisible();
   await search.press('Escape');
-  await expect(search).toHaveValue('');
-  await expect(menu).toBeVisible();
+  await expect(search).toBeHidden();
+
+  await openSearch(page);
+  await search.fill('Firewall');
+  const links = dropdown.getByRole('option').filter({ has: page.locator('a[href]') });
+  await expect(links.first()).toBeVisible();
+  const at = dropdown.locator('li.is-at a').first();
+  await expect(at).toBeVisible();
+  const first = await at.getAttribute('href');
+  if (await links.count() > 1) {
+    await search.press('ArrowDown');
+    await expect(at).not.toHaveAttribute('href', first!);
+  }
+  const href = (await at.getAttribute('href'))!;
+  await search.press('Enter');
+  await expect.poll(() => page.url()).toContain(href);
+  await expect(search).toBeHidden();
 });
 
-test('F opens the search, but not while typing or under a dialog', async ({ page }) => {
+test('F opens the search too, but not while typing or under a dialog', async ({ page }) => {
   await page.goto('/dashboard');
   const search = page.locator('#searchInput');
-  const isOpen = () => page.evaluate(() => document.documentElement.classList.contains('sidebar-open'));
-  for (const wide of [true, false]) {
-    // the full menu and the one with icons only
-    if ((await isOpen()) !== wide) await page.evaluate(() => (window as any).toggleSidebar());
+  await expect(async () => {
     await page.keyboard.press('f');
-    await expect(search).toBeFocused();
-    await expect(search).toBeVisible();
-    await expect(search, 'the F itself is not typed').toHaveValue('');
-    await page.keyboard.type('firef');
-    await expect(search).toHaveValue('firef');
-    await page.keyboard.press('Escape');
-    await expect(search).not.toBeFocused();
-    await expect(search).toHaveValue('');
-  }
+    await expect(search).toBeFocused({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  await expect(search, 'the F itself is not typed').toHaveValue('');
+  await page.keyboard.type('firef');
+  await expect(search).toHaveValue('firef');
+  await page.keyboard.press('Escape');
+  await expect(search).toBeHidden();
 
   // Ctrl+F stays the browser's own search
   await page.keyboard.press('Control+f');
-  await expect(search).not.toBeFocused();
-
-  await page.keyboard.press('Control+k');
-  const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
-  await expect(help).toBeVisible();
-  await page.keyboard.press('f');
-  await expect(search).not.toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(help).toBeHidden();
+  await expect(search).toBeHidden();
 });

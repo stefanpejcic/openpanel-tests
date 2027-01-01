@@ -12,7 +12,8 @@ test('collapsed sidebar shows no names while a page loads', async ({ page }) => 
   const finished = await boxes();
   expect(finished.length).toBeGreaterThan(3);
 
-  await page.route('**/*.js*', route => route.abort());
+  // bold.js sets the look before anything is painted
+  await page.route('**/*.js*', route => /\/bold\.js/.test(route.request().url()) ? route.continue() : route.abort());
   await page.route('**/domains', async route => {
     const response = await route.fetch();
     const body = (await response.text()).replace(/<script>\s*\(function\(\)\{\s*const side = document\.getElementById\('sidebar'\)[\s\S]*?<\/script>/, '');
@@ -25,20 +26,18 @@ test('collapsed sidebar shows no names while a page loads', async ({ page }) => 
   await expect(menu.locator('ul ul:visible')).toHaveCount(0);
 });
 
-test('collapsed sidebar keeps the search, it opens next to its icon', async ({ page }) => {
+test('with the sidebar collapsed the search opens from the top bar', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => sessionStorage.setItem('sidebarOpen', 'false'));
   await page.goto('/dashboard', { waitUntil: 'networkidle' });
   const input = page.locator('#searchInput');
   await expect(input).toBeHidden();
-  await page.locator('#rail-search').hover();
-  await expect(input).toBeVisible();
+  await page.locator('#op-find').click();
   await expect(input).toBeFocused();
   expect((await input.boundingBox())!.x).toBeGreaterThan(64);
   await input.pressSequentially('modules');
   await expect(page.locator('#sidebar-search-box [role="listbox"] a').first()).toBeVisible();
   await page.mouse.move(900, 600);
-  await page.waitForTimeout(500);
   await expect(input, 'stays open while there is a search').toBeVisible();
   await page.keyboard.press('Escape');
   await expect(input).toBeHidden();

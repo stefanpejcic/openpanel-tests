@@ -35,7 +35,7 @@ async function site(page: Page) {
 }
 
 async function toggle(page: Page, feature: string, form: Record<string, string>) {
-  await page.goto('/domains');
+  await page.goto(`/domains?q=${DOMAIN}`);
   const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
   const r = await page.request.post(`/domains/${feature}/toggle`, { form: { csrf_token: csrf, domain_name: DOMAIN, ...form }, headers: { Referer: page.url() } });
   expect(r.status()).toBeLessThan(400);
@@ -59,7 +59,7 @@ test.beforeAll(async ({ browser }, testInfo) => {
   test.setTimeout(180_000);
   const ctx = await browser.newContext(testInfo.project.use as any);
   const page = await ctx.newPage();
-  await page.goto('/domains');
+  await page.goto(`/domains?q=${DOMAIN}`);
   if (await page.getByText(DOMAIN, { exact: true }).count()) {
     const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
     await page.request.post('/domains/delete/toggle', { form: { csrf_token: csrf, domain_name: DOMAIN }, headers: { Referer: page.url() }, timeout: 120_000 }).catch(() => null);
@@ -153,7 +153,7 @@ test('a header added in the Caddy editor is sent by the site', async ({ page }) 
 test('Enter in the delete dialog does nothing until the domain is typed', async ({ page }) => {
   let sent = 0;
   await page.route('**/domains/delete/toggle', route => { sent++; return route.abort(); });
-  await page.goto('/domains');
+  await page.goto(`/domains?q=${DOMAIN}`);
   const row = page.locator(`tr[data-domain="${DOMAIN}"]`);
   const remove = page.locator('#domain-menu button[data-action="delete"]');
   // the menu closes when the page scrolls, which the click on a row further down does

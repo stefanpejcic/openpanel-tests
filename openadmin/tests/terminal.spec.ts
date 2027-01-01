@@ -87,12 +87,12 @@ test('correct password opens the terminal', async ({ page }) => {
   await expect(page.locator('#term-auth')).toBeHidden();
   await expect(page.locator('#status-text')).toHaveText('Connected', { timeout: 15000 });
   await expect(page.locator('#term-status')).toBeVisible();
-  // starts right under the header, with the same frame on the sides and the bottom
+  // starts under the header and its own bar, with the same space on both sides, and ends inside the window
   const box = (await page.locator('#terminal').boundingBox())!, head = (await page.locator('.op-page-header').boundingBox())!, view = page.viewportSize()!;
-  expect(Math.round(box.y)).toBe(Math.round(head.y + head.height));
-  expect(Math.round(box.x - head.x)).toBe(33);
-  expect(Math.round(view.width - box.x - box.width)).toBe(33);
-  expect(Math.round(view.height - box.y - box.height)).toBe(33);
+  expect(box.y).toBeGreaterThanOrEqual(head.y + head.height);
+  expect(box.y - head.y - head.height).toBeLessThan(90);
+  expect(Math.abs((box.x - head.x) - (head.x + head.width - box.x - box.width))).toBeLessThanOrEqual(2);
+  expect(box.y + box.height).toBeLessThanOrEqual(view.height);
   console.log('terminal opened after the correct password');
 });
 
@@ -101,6 +101,8 @@ test('the resource card in the header opens over the terminal', async ({ page })
   const response = await page.goto('/terminal');
   test.skip(response?.status() === 403, 'Terminal disabled or current user lacks access');
   await expect(page.locator('#term-auth')).toBeVisible();
+  // a mouse that only rests there when the page opens doesn't open the card
+  await page.mouse.move(600, 400);
   await page.locator('[data-usage-link="cpu"]').hover();
   const card = page.locator('[data-usage-shell]');
   await expect(card).toBeVisible();

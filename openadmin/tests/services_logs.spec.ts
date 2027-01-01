@@ -21,8 +21,15 @@ test('selecting a log file loads its content and reveals download/delete buttons
   const count = await options.count();
   test.skip(count === 0, 'No log files registered to view');
 
-  const firstValue = await options.first().getAttribute('value');
-  await select.selectOption(firstValue!);
+  // a log of a service that isn't installed has no file, then there is nothing to download or empty
+  let firstValue = '';
+  for (let i = 0; i < count && !firstValue; i++) {
+    const value = (await options.nth(i).getAttribute('value'))!;
+    const answer = page.waitForResponse(x => /services\/logs\/|log_name=/.test(x.url()) && x.request().resourceType() !== 'document', { timeout: 15_000 });
+    await select.selectOption(value);
+    if ((await answer).ok()) firstValue = value;
+  }
+  expect(firstValue, 'no log on the server can be opened').toBeTruthy();
 
   await expect(page.locator('#log-content')).not.toHaveText('Select a log file to view its content here.', { timeout: 10_000 });
   await expect(page.locator('#download-btn')).toBeVisible();

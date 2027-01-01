@@ -16,13 +16,15 @@ test('the System pages are under Server', async ({ page }) => {
   expect(got).toEqual(want);
 });
 
-test('Multi-server is a tab next to License', async ({ page }) => {
+test('Multi-server is listed next to License', async ({ page }) => {
   await page.goto('/license');
   const names = (await page.locator('#page-tabs a').allTextContents()).map(t => t.trim()).filter(Boolean);
   test.skip(!names.includes('License'), 'needs an Enterprise license');
   expect(names.indexOf('Multi-server')).toBe(names.indexOf('License') - 1);
 
-  await page.locator('#page-tabs a', { hasText: 'Multi-server' }).click();
+  // the pages of the area open from the name in the top bar
+  await page.locator('#page-tabs button[aria-controls="op-crumb-pages"]').click();
+  await page.locator('#op-crumb-pages a', { hasText: 'Multi-server' }).click();
   await expect(page).toHaveURL(/\/server\/cluster/);
   await expect(page.locator('#page-tabs a[href="/server/cluster"]')).toHaveAttribute('aria-current', 'page');
 });

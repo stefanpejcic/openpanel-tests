@@ -6,14 +6,14 @@ import { test, expect } from '@playwright/test';
 // would disrupt other services and tests relying on that store in a shared
 // environment. Presence/wiring of those controls is asserted; none are clicked.
 
-test('podman page loads with Info/Images/Volumes/Networks/Disk Usage tabs', async ({ page }) => {
+test('podman page loads with its views in the side menu', async ({ page }) => {
   await page.goto('/services/podman');
   await expect(page).toHaveURL(/services\/podman/);
 
   await expect(page.getByRole('heading', { name: 'Podman' })).toBeVisible();
 
-  for (const tab of ['Info', 'Images', 'Volumes', 'Networks', 'Disk Usage']) {
-    await expect(page.getByRole('tab', { name: tab })).toBeVisible();
+  for (const view of ['', 'images', 'volumes', 'networks', 'diskusage']) {
+    await expect(page.locator(`.side-nav [data-view="${view}"]`)).toBeVisible();
   }
 
   console.log('podman page loaded with all five tabs present');
@@ -22,7 +22,7 @@ test('podman page loads with Info/Images/Volumes/Networks/Disk Usage tabs', asyn
 test('info tab shows podman info output by default', async ({ page }) => {
   await page.goto('/services/podman');
 
-  const infoPanel = page.getByRole('tabpanel').first();
+  const infoPanel = page.locator('main');
   // the raw output sits in a collapsible block under the summary
   const raw = infoPanel.locator('details');
   if ((await raw.count()) && (await raw.getAttribute('open')) === null) await raw.locator('summary').click();
@@ -37,8 +37,8 @@ test('info tab shows podman info output by default', async ({ page }) => {
 test('images tab lists images with search and bulk action controls', async ({ page }) => {
   await page.goto('/services/podman#images');
 
-  await page.getByRole('tab', { name: 'Images' }).click();
-  await expect(page).toHaveURL(/#images/);
+  await page.locator('.side-nav [data-view="images"]').click();
+  await expect(page).toHaveURL(/tab=images/);
 
   for (const label of ['Check all for updates', 'Check all for vulnerabilities', 'Download all', 'Delete unused']) {
     await expect(page.getByRole('button', { name: label })).toBeVisible();
@@ -104,8 +104,8 @@ test('each downloaded, unused image exposes a Delete control; in-use images do n
 
 test('volumes tab lists podman volumes', async ({ page }) => {
   await page.goto('/services/podman#volumes');
-  await page.getByRole('tab', { name: 'Volumes' }).click();
-  await expect(page).toHaveURL(/#volumes/);
+  await page.locator('.side-nav [data-view="volumes"]').click();
+  await expect(page).toHaveURL(/tab=volumes/);
 
   const rows = page.locator('#podman-volumes-tbody tr');
   const count = await rows.count();
@@ -121,8 +121,8 @@ test('volumes tab lists podman volumes', async ({ page }) => {
 
 test('networks tab lists podman networks', async ({ page }) => {
   await page.goto('/services/podman#networks');
-  await page.getByRole('tab', { name: 'Networks' }).click();
-  await expect(page).toHaveURL(/#networks/);
+  await page.locator('.side-nav [data-view="networks"]').click();
+  await expect(page).toHaveURL(/tab=networks/);
 
   const rows = page.locator('#podman-networks-tbody tr');
   const count = await rows.count();
@@ -139,8 +139,8 @@ test('networks tab lists podman networks', async ({ page }) => {
 test('disk usage tab shows podman system df output', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/services/podman#diskusage');
-  await page.getByRole('tab', { name: 'Disk Usage' }).click();
-  await expect(page).toHaveURL(/#diskusage/);
+  await page.locator('.side-nav [data-view="diskusage"]').click();
+  await expect(page).toHaveURL(/tab=diskusage/);
 
   const rows = page.locator('#podman-diskusage-tbody tr');
   // podman system df takes seconds on a busy server, wait for its answer either way

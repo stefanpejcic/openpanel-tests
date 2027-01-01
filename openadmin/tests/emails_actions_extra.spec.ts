@@ -151,14 +151,18 @@ test('individual report can be opened from the reports list', async ({ page }) =
 });
 
 test('domain-limits raw mode save persists edited content, then reverts', async ({ page }) => {
+  test.setTimeout(180_000);
   await page.goto('/emails/domain-limits?mode=raw');
 
+  // a very big file is shown when the page is done
   const textarea = page.locator('textarea[name="raw_content"]');
-  await expect(textarea).toBeVisible();
+  await expect(textarea).toBeVisible({ timeout: 15_000 });
   const original = await textarea.inputValue();
   const comment = `\n# test-comment-${Date.now()}`;
 
-  await textarea.fill(original + comment);
+  // put in at once, typing over a megabyte of rules takes the browser a minute
+  const put = (value: string) => page.locator('textarea[name="raw_content"]').evaluate((e, v) => { (e as HTMLTextAreaElement).value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, value);
+  await put(original + comment);
   await page.getByRole('button', { name: /save.*reload/i }).click();
   await page.waitForLoadState();
 
@@ -166,7 +170,8 @@ test('domain-limits raw mode save persists edited content, then reverts', async 
   await expect(page.locator('textarea[name="raw_content"]')).toHaveValue(new RegExp(comment.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 
   // revert
-  await page.locator('textarea[name="raw_content"]').fill(original);
+  await expect(page.locator('textarea[name="raw_content"]')).toBeVisible({ timeout: 15_000 });
+  await put(original);
   await page.getByRole('button', { name: /save.*reload/i }).click();
   await page.waitForLoadState();
 

@@ -43,8 +43,8 @@ for (const url of pages) {
 test('a page that does not exist leads back to the dashboard', async ({ page }) => {
   const res = await page.goto('/domans');
   expect(res!.status()).toBe(404);
-  await expect(page.locator('#error-code')).toHaveText('404');
-  await expect(page.getByText('Page not found', { exact: true }).last()).toBeVisible();
+  await expect(page.locator('#error-code')).toHaveText('Page not found');
+  await expect(page.getByText('Error 404', { exact: true })).toBeVisible();
   expect(await page.content()).not.toMatch(/http\.(cat|dog)|httpgoats|agiliq/);
   await page.locator('#error-page').getByRole('link', { name: 'Open dashboard' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);

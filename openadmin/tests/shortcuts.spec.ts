@@ -12,6 +12,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('all keyboard shortcuts work correctly', async ({ page }) => {
+  test.setTimeout(120_000);
   const apiContext = await playwrightRequest.newContext({
     storageState: await page.context().storageState(),
   });

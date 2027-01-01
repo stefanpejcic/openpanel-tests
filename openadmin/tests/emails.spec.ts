@@ -457,7 +457,7 @@ test('email rate limits raw mode toggle shows textarea', async ({ page }) => {
   await expect(page).toHaveURL(/mode=raw/);
 
   const textarea = page.locator('textarea[name="raw_content"]');
-  await expect(textarea).toBeVisible();
+  await expect(textarea).toBeVisible({ timeout: 15_000 });
 
   const saveBtn = page.getByRole('button', { name: /save.*reload/i });
   await expect(saveBtn).toBeVisible();
@@ -508,36 +508,66 @@ test('track delivery lists emails and filters them', async ({ page }) => {
 // ─── Deliverability ──────────────────────────────────────────────────────────
 
 test('email deliverability checks spf, dkim and dmarc of every domain', async ({ page }) => {
-  const loaded = page.waitForResponse(r => r.url().includes('/emails/deliverability?output=json'), { timeout: 60_000 });
   await page.goto('/emails/deliverability');
-  await expect(page.getByRole('heading', { name: 'Email Deliverability' })).toBeVisible();
-  const body = await (await loaded).json();
-  expect(Array.isArray(body.domains)).toBeTruthy();
+  await expect(page.getByRole('heading', { name: 'Email deliverability' })).toBeVisible();
 
-  if (body.domains.length === 0) {
+  const rows = page.locator('#deliverability_table tr[data-domain]');
+  if ((await rows.count()) === 0) {
     await expect(page.getByText('No domains yet.')).toBeVisible();
     return;
   }
-  for (const d of body.domains) {
-    for (const rec of ['spf', 'dkim', 'dmarc']) expect(d[rec]).toHaveProperty('status');
+  // the first page is looked up while it opens, a slow DNS server can leave some for the next load
+  await expect(async () => {
+    await page.reload();
+    await expect(page.locator('main').getByText('still being checked')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 60_000 });
+  await expect(page.locator('main').getByText(/\d+ of \d+ domains? needs? DNS changes/i)).toBeVisible();
+  for (const row of (await rows.all()).slice(0, 10)) {
+    for (const cell of [2, 3, 4]) await expect(row.locator('td').nth(cell)).toHaveText(/^\s*(OK|Missing|Mismatch|Wrong IP|Not verified|No answer)\s*$/);
+    await expect(row.locator('td').nth(5)).toHaveText(/^\s*(Good|Needs changes|Not verified)\s*$/);
   }
-  const bad = body.domains.filter((d: any) => !d.ok).length;
-  await expect(page.locator('main').getByText(/of \d+ domains? needs? DNS changes/i)).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('#deliverability_table tbody tr', { hasText: body.domains[0].domain }).first()).toBeVisible();
-  // a wrong PTR is a line at the top of the page, not a toast
-  await expect(page.locator('main [role="alert"]', { hasText: 'Reverse DNS (PTR)' })).toHaveCount((body.ptr || []).length);
-  await expect(page.locator('#toast-container')).not.toContainText('PTR');
-  console.log(`deliverability: ${bad} of ${body.domains.length} domains need DNS changes`);
+  // a wrong PTR is a notification like the others, not a line in the page
+  await expect(page.locator('main [role="alert"]', { hasText: 'Reverse DNS (PTR)' })).toHaveCount(0);
 
-  // search hides the rest
-  await page.getByPlaceholder('Search by domain/owner…').fill('no-such-domain-xyz');
+  // a click opens the three records under the domain, the next one closes them
+  const name = rows.first().getByRole('button');
+  const domain = (await name.innerText()).trim();
+  await name.click();
+  await expect(name).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText(`_dmarc.${domain}`)).toBeVisible();
+  await name.click();
+  await expect(page.getByText(`_dmarc.${domain}`)).toHaveCount(0);
+
+  // the search runs on the server, so it finds domains of other pages too
+  const search = page.getByPlaceholder('Search by domain/owner…');
+  await search.fill(domain);
+  await search.press('Enter');
+  await expect(page).toHaveURL(/[?&]q=/);
+  await expect(rows.filter({ hasText: domain }).first()).toBeVisible();
+  await search.fill('no-such-domain-xyz');
+  await search.press('Enter');
   await expect(page.getByText('No domains match the search.')).toBeVisible();
+});
+
+test('email deliverability filters by status and keeps the filter while sorting', async ({ page }) => {
+  await page.goto('/emails/deliverability');
+  test.skip((await page.locator('#deliverability_table tr[data-domain]').count()) === 0, 'no domains on this server');
+  await page.getByLabel('Filter by status').selectOption('bad');
+  await expect(page).toHaveURL(/status=bad/);
+  for (const row of (await page.locator('#deliverability_table tr[data-domain]').all()).slice(0, 10))
+    await expect(row.locator('td').nth(5)).toHaveText(/Needs changes/);
+  await page.locator('#deliverability_table thead').getByRole('link', { name: 'Domain' }).click();
+  await expect(page).toHaveURL(/status=bad/);
+  await expect(page).toHaveURL(/sort=domain/);
 });
 
 test('email deliverability check again looks the records up anew', async ({ page }) => {
   await page.goto('/emails/deliverability');
-  await expect(page.getByRole('button', { name: 'Check again' })).toBeEnabled({ timeout: 60_000 });
-  const again = page.waitForResponse(r => r.url().includes('/emails/deliverability?output=json') && r.url().includes('refresh=1'), { timeout: 60_000 });
-  await page.getByRole('button', { name: 'Check again' }).click();
-  expect((await again).ok()).toBeTruthy();
+  const again = page.getByRole('link', { name: 'Check again' });
+  test.skip((await again.count()) === 0, 'no domains on this server');
+  const looked = page.waitForResponse(r => r.url().includes('refresh=1'), { timeout: 60_000 });
+  await again.click();
+  expect((await looked).status()).toBe(303);
+  // it goes back to the plain address, so a reload doesn't look everything up again
+  await expect(page).toHaveURL(/\/emails\/deliverability$/);
 });

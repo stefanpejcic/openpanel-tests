@@ -71,7 +71,7 @@ test('their branding, nameservers and theme are saved', async () => {
   const html = await (await session.get('/account')).text();
   expect(html).toContain(`value="${BRAND}"`);
   expect(html).toContain(`value="${SUPPORT}"`);
-  expect(html).toMatch(/<option value="default" selected>/);
+  expect(html, 'the card of the theme is picked').toMatch(/<input type="radio" name="theme" value="default"[^>]* checked>/);
   if (!html.includes('id="ns1"')) return;
   await asReseller('/resellers', { action: 'update_nameservers', ns1: 'ns1.example.com', ns2: 'ns2.example.com', ns3: '', ns4: '' });
   expect(await (await session.get('/account')).text()).toContain('value="ns1.example.com"');

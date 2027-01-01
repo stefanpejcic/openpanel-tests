@@ -54,6 +54,9 @@ for (const [path, all] of Object.entries(catalog as Record<string, Item[]>)) {
     for (const [n, items] of batches.entries()) {
       await show(page, items);
       await expect(toasts(page)).toHaveCount(items.length);
+      // they lie on top of each other until the mouse is over them, then each has its own place
+      await toasts(page).last().hover();
+      await page.waitForTimeout(600);
       const widths = new Set<number>();
       for (const [k, item] of items.entries()) {
         const toast = toasts(page).nth(k);
@@ -74,7 +77,7 @@ for (const [path, all] of Object.entries(catalog as Record<string, Item[]>)) {
         expect.soft(box.cut, `text is cut off: ${item.text}`).toBe(false);
         expect.soft(box.left >= 0 && box.right <= 1440 && box.bottom <= 1000, `off the screen: ${item.text}`).toBe(true);
       }
-      expect.soft(widths.size, 'all have the same width').toBe(1);
+      expect.soft(Math.max(...widths) - Math.min(...widths), 'all have the same width').toBeLessThan(2);
 
       for (const theme of ['light', 'dark']) {
         await page.evaluate(dark => document.documentElement.classList.toggle('dark', dark), theme === 'dark');

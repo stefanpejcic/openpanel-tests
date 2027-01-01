@@ -32,7 +32,7 @@ test.beforeAll(async ({ browser }, testInfo) => {
   test.setTimeout(180_000);
   const ctx = await browser.newContext(testInfo.project.use as any);
   const page = await ctx.newPage();
-  await page.goto('/domains');
+  await page.goto(`/domains?q=${DOMAIN}`);
   if (await page.getByText(DOMAIN, { exact: true }).count()) {
     const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
     await page.request.post('/domains/delete/toggle', { form: { csrf_token: csrf, domain_name: DOMAIN }, headers: { Referer: page.url() }, timeout: 120_000 }).catch(() => null);
@@ -44,7 +44,7 @@ test.afterAll(async ({ browser }, testInfo) => {
   test.setTimeout(240_000);
   const ctx = await browser.newContext(testInfo.project.use as any);
   const page = await ctx.newPage();
-  await page.goto('/domains');
+  await page.goto(`/domains?q=${DOMAIN}`);
   const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
   const r = await page.request.post('/domains/delete/toggle', { form: { csrf_token: csrf, domain_name: DOMAIN }, headers: { Referer: page.url() } }).catch(() => null);
   if (!r || r.status() >= 400) console.warn(`could not remove ${DOMAIN} (status ${r?.status() ?? 'none'}), delete it by hand`);

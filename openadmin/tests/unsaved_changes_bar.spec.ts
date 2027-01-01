@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 // its Save changes submits the form, a search box doesn't count as a change. Checked on Settings > Updates.
 
 const picked = (page) => page.locator('input[name="preference"]:checked');
-const pick = (page, value: string) => page.locator(`input[name="preference"][value="${value}"]`).check();
+const pick = (page, value: string) => page.locator(`input[name="preference"][value="${value}"]`).check({ force: true });
 const another = (value: string) => (value === 'none' ? 'minor_only' : 'none');
 
 const bar = (page) => page.getByRole('status').filter({ hasText: 'You have unsaved changes.' });

@@ -27,7 +27,7 @@ test('selecting a non-OpenPanel backup type reveals plan selection', async ({ pa
   await page.goto('/user/import');
 
   const cyberpanelRadio = page.locator('input[type="radio"][name="backup_type"][value="cyberpanel"]');
-  await cyberpanelRadio.check();
+  await cyberpanelRadio.check({ force: true });
   await expect(cyberpanelRadio).toBeChecked();
 
   const planRadios = page.locator('#tour-import-plan');

@@ -60,7 +60,7 @@ test('custom limits on a domain are saved and then put back', async ({ page }) =
   const save = async (m: string, ip?: string, site?: string) => {
     await page.locator('#ratelimit_table tbody tr', { hasText: domain }).getByRole('button', { name: 'Edit' }).click();
     await expect(page.getByText(`Rate limit for ${domain}`).first()).toBeVisible();
-    await page.locator(`input[name="mode"][value="${m}"]`).check();
+    await page.locator(`input[name="mode"][value="${m}"]`).check({ force: true });
     if (m === 'custom') {
       await page.locator('#edit_per_ip').fill(ip!);
       await page.locator('#edit_per_site').fill(site!);
@@ -103,7 +103,7 @@ test('a custom per-IP limit is enforced with 429', async ({ page }) => {
   const save = async (m: string, ip?: string, site?: string) => {
     await page.goto('/domains/ratelimit');
     await page.locator('#ratelimit_table tbody tr', { hasText: domain }).getByRole('button', { name: 'Edit' }).click();
-    await page.locator(`input[name="mode"][value="${m}"]`).check();
+    await page.locator(`input[name="mode"][value="${m}"]`).check({ force: true });
     if (m === 'custom') {
       await page.locator('#edit_per_ip').fill(ip!);
       await page.locator('#edit_per_site').fill(site!);

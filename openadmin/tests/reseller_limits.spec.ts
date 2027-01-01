@@ -60,7 +60,7 @@ test('a reseller package is created with its limits', async ({ page }) => {
   await form.locator('[name="max_accounts"]').fill('1');
   await form.locator('[name="max_disk_gb"]').fill('20');
   const first = form.locator('[role="group"][aria-labelledby="rp_allowed_label"] label').first();
-  allowedPlan = (await first.locator('span.min-w-0 > span').first().innerText()).trim();
+  allowedPlan = (await first.locator('strong').first().innerText()).trim();
   await first.locator('input[type="checkbox"]').check({ force: true });
   await form.locator('button[type="submit"]').click();
   await expect(page.getByRole('alert').filter({ hasNotText: /^Error/ }).first()).toBeVisible({ timeout: 30_000 });

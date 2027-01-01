@@ -33,7 +33,13 @@ async function openList(page: Page) {
 }
 
 async function openMenu(page: Page, site: string) {
-  await page.getByRole('button', { name: `Actions for ${site}`, exact: true }).click();
+  const button = page.getByRole('button', { name: `Actions for ${site}`, exact: true });
+  // set once the scripts of the page run, a click before that does nothing
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  // the menu closes when the page scrolls, so it is scrolled before the click
+  await button.hover();
+  await page.waitForTimeout(200);
+  await button.click();
   await expect(page.getByRole('menuitem', { name: 'Detach' })).toBeVisible();
 }
 

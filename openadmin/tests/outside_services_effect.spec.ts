@@ -26,11 +26,11 @@ async function addDomain(user: Page) {
 }
 
 async function deleteDomain(page: Page) {
-  await page.goto('/domains');
+  await page.goto(`/domains?q=${DOMAIN}`);
   if (!(await page.locator(`button[data-domain="${DOMAIN}"]`).count())) return;
   const csrf = await page.locator('input[name="csrf_token"]').first().inputValue();
   await page.request.post('/domains/delete/toggle', { form: { csrf_token: csrf, domain_name: DOMAIN }, headers: { Referer: page.url() }, timeout: 120_000 });
-  await page.goto('/domains');
+  await page.goto(`/domains?q=${DOMAIN}`);
   await expect(page.locator(`button[data-domain="${DOMAIN}"]`)).toHaveCount(0);
 }
 
