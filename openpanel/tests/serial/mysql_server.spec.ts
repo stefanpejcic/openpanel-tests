@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { connect } from 'net';
-import { bulkRun, bulkSelectKeys } from '../../helpers';
+import { bulkRun, bulkSelectKeys, confirmDialog } from '../../helpers';
 
 // the mysql tests that restart the account's mysql (remote access on and off, the configuration editor) and the
 // dashboard database count, which databases other specs make would move; the rest is in tests/mysql.spec.ts
@@ -110,6 +110,7 @@ test('remote access', async ({ page }) => {
   // 1. ON
   const enableBtn = page.locator('dd button', { hasText: 'Click to Enable' });
   await enableBtn.click();
+  await confirmDialog(page); // the page warns that the port opens to the internet
   await expect(page.locator('text=Remote MySQL access is now enabled')).toBeVisible();
   await expect(statusText).toHaveText('Enabled');
   const greenBars = page.locator('dd .bg-emerald-500').first();
@@ -155,6 +156,7 @@ test('bulk remove remote access hosts', async ({ page }) => {
   await page.goto('/mysql/remote-mysql');
   await expect(statusText).toHaveText('Disabled');
   await page.locator('dd button', { hasText: 'Click to Enable' }).click();
+  await confirmDialog(page);
   await expect(page.locator('text=Remote MySQL access is now enabled')).toBeVisible();
 
   try {

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { bulkRun, bulkSelect, bulkSelectAllAndClear } from '../helpers';
+import { bulkRun, bulkSelect, bulkSelectAllAndClear, confirmDialog } from '../helpers';
 
 // after the config test restarts postgres the page shows an "initializing" row and refreshes itself until it's back
 async function waitForPostgres(page: any) {
@@ -241,6 +241,7 @@ test('remote access', async ({ page }) => {
   // ON
   const enableBtn = page.locator('dd button', { hasText: 'Click to Enable' });
   await enableBtn.click();
+  await confirmDialog(page);
   await expect(page.locator('text=Remote PostgreSQL access is now enabled')).toBeVisible();
   await expect(statusText).toHaveText('Enabled');
   console.log('postgresql remote access enabled');

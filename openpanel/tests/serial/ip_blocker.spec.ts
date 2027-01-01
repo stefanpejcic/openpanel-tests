@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { SERIAL_DOMAIN, ensureDomains, withProjectPage } from '../../helpers';
+import { SERIAL_DOMAIN, confirmDialog, ensureDomains, withProjectPage } from '../../helpers';
 
 const DOMAIN = SERIAL_DOMAIN;
 
@@ -31,6 +31,8 @@ test('IP Blocker', async ({ page, context }) => {
     await expect(page.getByText('CIDR')).toBeVisible();
     await page.locator('#blocked_ips').fill(serverIP);
     await page.click('#save-ips');
+    // it's our own address, the page asks first
+    await confirmDialog(page);
     await expect(page.getByText('IP addresses have been successfully added to blocklist and can no longer access websites')).toBeVisible();
 
     // 3. test

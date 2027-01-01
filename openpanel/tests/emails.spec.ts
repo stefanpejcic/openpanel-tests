@@ -403,11 +403,11 @@ test.describe.serial('email quota', () => {
     await page.locator('input[name="username"]').fill(username);
     await page.locator('input[name="password"]').fill(PASSWORD);
 
-    // Select MiB from the new dropdown
+    // Select MB
     const quotaInput = page.locator('input[name="gb"]');
     const quotaFormat = page.locator('select[name="format"]');
 
-    await quotaFormat.selectOption({ label: 'MiB' });
+    await quotaFormat.selectOption({ label: 'MB' });
     await expect(quotaFormat).toHaveValue('M');
 
     await quotaInput.fill('512');

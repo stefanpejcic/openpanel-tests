@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { bulkRun, bulkSelectAllAndClear, bulkSelectKeys } from '../../helpers';
+import { bulkRun, bulkSelectAllAndClear, bulkSelectKeys, confirmDialog } from '../../helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -59,6 +59,8 @@ test.describe('Process Manager', () => {
         );
 
         await terminateBtn.click();
+        await expect(page.getByRole('alertdialog')).toContainText(killedName);
+        await confirmDialog(page);
 
         const response = await responsePromise;
         const body = await response.json();
