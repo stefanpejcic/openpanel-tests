@@ -97,7 +97,7 @@ jobs:
             echo "BASE_URL=https://panel.tests.openpanel.org:2083"
             echo "PANEL_USERNAME=testinguser"
             echo "PANEL_PASSWORD=$password"
-            grep -E '^(BACKUP_SSH_[A-Z]+|E2E_CPUS|SERIAL_USERNAME)=' "$RUNNER_TEMP/baseline.out"
+            grep -E '^(BACKUP_SSH_[A-Z]+|BACKUPS_V2_[A-Z_]+|E2E_CPUS|SERIAL_USERNAME)=' "$RUNNER_TEMP/baseline.out"
           } > openpanel/.env
       - name: Run the suite
         env:

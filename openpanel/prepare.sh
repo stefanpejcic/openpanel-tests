@@ -99,7 +99,7 @@ podman restart openpanel
 
 # CREATE USER FOR TESTS: the same baseline the e2e workflow runs, it makes the account from scratch and the SSH backup destination
 BASELINE_OUT=$(PANEL_USERNAME="$PANEL_USERNAME" PANEL_PASSWORD="$PANEL_PASSWORD" PANEL_EMAIL="$PANEL_EMAIL" bash <(curl -sSL https://raw.githubusercontent.com/stefanpejcic/openpanel-tests/refs/heads/main/openpanel/e2e-baseline.sh) | tee /dev/stderr)
-BACKUP_SSH_LINES=$(echo "$BASELINE_OUT" | grep -E '^(BACKUP_SSH_|E2E_CPUS=|SERIAL_USERNAME=)')
+BACKUP_SSH_LINES=$(echo "$BASELINE_OUT" | grep -E '^(BACKUP_SSH_|BACKUPS_V2_|E2E_CPUS=|SERIAL_USERNAME=)')
 
 # UPDATE ALL CONTAINER IMAGES BEFORE TESTS
 opencli docker-update -y

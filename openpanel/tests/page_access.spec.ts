@@ -41,7 +41,7 @@ test('the data behind the pages comes as JSON with its fields', async ({ page })
 const PAGES = [
   '/dashboard', '/domains', '/domains/redirect', `/domains/edit-dns-zone/${DOMAIN}`, '/sites', '/files', '/files.trash', '/file-manager/upload', '/emails', '/emails/import', '/emails/migrate', '/emails/track',
   '/emails/deliverability', '/emails/export', '/mysql', '/mysql/users', '/mysql/root-password', '/mysql/processlist', '/mysql/configuration', '/mysql/phpmyadmin', '/mysql/gavran', '/postgresql/gavran', '/postgresql', '/mongodb', '/mongodb/processlist',
-  '/php/domains', '/php/default', '/cronjobs', '/cronjobs/editor', '/containers', '/containers/image', '/backups', '/backups/list', '/backups/settings', '/backup-wizard', '/ftp', '/git', '/account', '/account/activity', '/account/sessions',
+  '/php/domains', '/php/default', '/cronjobs', '/cronjobs/editor', '/containers', '/containers/image', '/backups', '/backups/list', '/backups/settings', '/backups-v2', '/backup-wizard', '/ftp', '/git', '/account', '/account/activity', '/account/sessions',
   '/account/2fa', '/server/waf', '/server/bot-control', '/inodes-explorer/', '/disk-usage/', '/process-manager', '/services/mysql', '/security/ip-blocker', '/malware-scanner/quarantine', '/webmail/info@example.com',
 ];
 

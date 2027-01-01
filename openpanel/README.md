@@ -57,6 +57,12 @@ cd /root/playwright-test && npx playwright test -c openpanel/playwright.config.t
   `--project=tests-classic`. Run one menu style at a time, both use the same
   account and domains.
 
+- The backups_v2 specs need a server with that module, set up by `e2e-baseline.sh`: it backs the second account
+  up every 10 minutes into `/var/openpanel-e2e-backups` on the server, unless the server already has another destination.
+  `tests/serial/backups_v2_pages.spec.ts` looks at the pages, `tests/serial/backups_v2_restore.spec.ts` makes its own
+  files, database, mailbox, DNS record and cron job, waits up to 32 minutes for a backup with them and restores each.
+  `tests/backups_v2_access.spec.ts` checks an account without backups, and with `BACKUPS_V2_LIMITED_USERNAME`
+  (printed for `.env`) a plan without databases and emails. Without all that they are skipped.
 - `api_other_account.spec.ts` sends the domain, mailbox and paths of the second account
   (`SERIAL_USERNAME`) to every endpoint the panel registers, and is skipped without one. It needs a
   domain on that account. `api_validation.spec.ts` sends input that has to be refused: DNS records

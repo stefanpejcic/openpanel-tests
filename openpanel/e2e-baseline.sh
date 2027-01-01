@@ -13,6 +13,8 @@
 #     the same for a second account the serial specs run on (SERIAL_USERNAME, default <username>2), printed for .env
 #   - the file agent and the mail server start like on a new server (no zones dir yet, nobody ever suspended)
 #   - a new random SSH user, folder and key for the backup restore test, printed as BACKUP_SSH_* lines for .env
+#   - with backups_v2: the server backs the serial account up every 10 minutes into a folder of its own, and a third account
+#     on a plan without databases and emails has one backup, printed as BACKUPS_V2_LIMITED_USERNAME for .env
 
 set -u
 
@@ -411,6 +413,57 @@ if [ "$BK_OK" = 1 ]; then
   echo "BACKUP_SSH_PATH=$BK_PATH"
   echo "BACKUP_SSH_KEY=/var/www/html/$BK_KEY_NAME"
 fi
+
+# BACKUPS V2 FOR THE RESTORE TESTS: users can't start a backup, so the server makes them on its own for the serial account.
+# A server that already sends its backups somewhere else is left alone, and the serial account has to be a second one,
+# the first stays without backups for the spec that checks what it sees then
+BK2_FOLDER=/var/openpanel-e2e-backups
+BK2_LIMITED=pwlimited1
+setup_backups_v2() {
+    local conf type token features=/etc/openpanel/openpanel/features ok
+    conf=$(opencli backups-config get --json 2>/dev/null </dev/null) || return 0
+    type=$(echo "$conf" | python3 -c "
+import sys, json
+d = json.load(sys.stdin).get('destination') or {}
+print('ok' if not d.get('type') or (d.get('values') or {}).get('LOCAL_PATH') == '$BK2_FOLDER' else 'other')" 2>/dev/null)
+    if [ "$type" != ok ]; then echo "BACKUPS V2: the server has its own destination, skipped"; return 0; fi
+    if [ "$SERIAL_NAME" = "$USER_NAME" ] || ! id "$SERIAL_NAME" >/dev/null 2>&1; then echo "BACKUPS V2: there is no second account, skipped"; return 0; fi
+    mkdir -p "$BK2_FOLDER"
+    # every minute is due on every run of the cron, that's each 10 minutes
+    echo "$conf" | python3 -c "
+import sys, json
+c = json.load(sys.stdin)
+c.update(enabled=True, schedule='* * * * *', skip_if_unchanged=True, destination={'type': 'local', 'values': {'LOCAL_PATH': '$BK2_FOLDER'}},
+         include=dict.fromkeys(['files', 'databases', 'emails', 'dns', 'vhosts', 'crons'], True))
+c.pop('needs', None)
+print(json.dumps(c))" | opencli backups-config set --json || { echo "BACKUPS V2: the settings were not saved, skipped"; return 0; }
+    # due backups of the accounts are started by this cron, the update adds it
+    grep -qs 'backups-run --due' /etc/cron.d/openpanel || echo "BACKUPS V2: /etc/cron.d/openpanel has no backups-run --due, the restore tests will wait in vain"
+    opencli backups-enable --account="$SERIAL_NAME" </dev/null
+    opencli backups-run --account="$SERIAL_NAME" --quiet </dev/null || echo "BACKUPS V2: the first backup of $SERIAL_NAME failed"
+
+    [ -n "${PANEL_PASSWORD:-}" ] || return 0
+    # a database is backed up first, then the plan that doesn't have them anymore
+    grep -vE '^(mysql|postgresql|mongodb|remote_mysql|phpmyadmin|email)' "$FEATURES" > "$features/pwfs1.txt"
+    opencli plan-create name="pwlimited1" description="e2e" emails=1 ftp=1 domains=1 websites=1 disk=5 inodes=0 databases=1 cpu=1 ram=1 \
+        bandwidth=100 feature_set=pwfs1 max_email_quota=1G max_hourly_email=10 </dev/null >/dev/null 2>&1
+    reset_account "$BK2_LIMITED" "$BK2_LIMITED@example.com"
+    token=$(LIMITED="$BK2_LIMITED" python3 -c "
+import json, os
+print(json.dumps({'username': os.environ['LIMITED'], 'password': os.environ['PANEL_PASSWORD']}))" | curl -sk --max-time 60 -H 'Content-Type: application/json' -d @- "$BASE_URL/api/login" | python3 -c "
+import sys, json
+print(json.load(sys.stdin).get('token', ''))" 2>/dev/null)
+    ok=$(printf 'Authorization: Bearer %s' "$token" | curl -sk -o /dev/null -w '%{http_code}' --max-time 300 -H @- -H 'Content-Type: application/json' -d '{"name": "pwbkhidden"}' "$BASE_URL/api/mysql/databases")
+    case "$ok" in 20*) ;; *) echo "BACKUPS V2: the database of $BK2_LIMITED was not made ($ok), skipped"; return 0 ;; esac
+    opencli backups-enable --account="$BK2_LIMITED" </dev/null
+    opencli backups-run --account="$BK2_LIMITED" --quiet </dev/null || { echo "BACKUPS V2: the backup of $BK2_LIMITED failed"; return 0; }
+    opencli backups-list --account="$BK2_LIMITED" --json </dev/null | grep -q pwbkhidden || { echo "BACKUPS V2: the backup of $BK2_LIMITED has no database, skipped"; return 0; }
+    opencli user-change_plan "$BK2_LIMITED" pwlimited1 </dev/null
+    # one backup is enough for it
+    opencli backups-pause --account="$BK2_LIMITED" </dev/null
+    echo "BACKUPS_V2_LIMITED_USERNAME=$BK2_LIMITED"
+}
+setup_backups_v2
 
 # the suite sizes its workers by the cores of the server the panel runs on, not the machine running Playwright
 echo "E2E_CPUS=$(nproc)"
