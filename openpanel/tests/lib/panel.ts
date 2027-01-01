@@ -37,6 +37,12 @@ export async function panelFetch(
   }, { method, url, body, form: !!opts.form });
 }
 
+// a form post that doesn't follow the redirect, so the status tells a refused form from an accepted one; the page must be on the panel
+export async function panelPost(page: Page, url: string, form: Record<string, string> = {}, headers: Record<string, string> = {}) {
+  const token = await page.evaluate(() => (window as any).csrf_token || '');
+  return page.request.post(url, { form, headers: { 'X-CSRF-Token': token, Referer: page.url(), ...headers }, maxRedirects: 0, failOnStatusCode: false, timeout: 60_000 });
+}
+
 // a file in the account's website files, through the file manager's own editor endpoint
 export async function writeFile(page: Page, filePath: string, content: string) {
   await page.goto(`/file-manager/edit-file/${filePath}?editor=text&new=true`);
