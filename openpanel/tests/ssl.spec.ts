@@ -184,7 +184,7 @@ test('switch back to Lets Encrypt', async ({ page }) => {
   await expect(page.getByText(/SSL certificate generated successfully/i).first()).toBeVisible();
 
   await page.waitForLoadState('networkidle');
-  await expect(page.getByText(/US, Let's Encrypt/i).first()).toBeVisible();
+  await expect(page.getByText(/Let's Encrypt \(/i).first()).toBeVisible();
 
   // 2. verify panel shows it
   await page.locator('#view-cert').click();
