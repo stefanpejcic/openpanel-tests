@@ -5,7 +5,7 @@ import path from 'path';
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 const BASE_URL = process.env.BASE_URL;
-// with a second server set, it's joined to BASE_URL as a slave and every spec runs on it too, through the master
+// with a second server set, it's joined to BASE_URL as a slave and every spec runs on it too, logged in from the master
 const SLAVE_URL = process.env.SLAVE_URL;
 
 // specs that only read (pages, lists, json, verify-only forms) run in parallel first, on as many workers as the
@@ -86,11 +86,13 @@ export default defineConfig({
             testDir: './tests',
             testMatch: /.*\.spec\.ts/,
             // the cluster page and the switcher only exist on the master
-            testIgnore: [/cluster\.spec\.ts/, /0-podman_delete_unused\.spec\.ts/],
+            // an admin from the master has no password on the slave, cluster.spec.ts opens its terminal
+            testIgnore: [/[\\/]cluster\.spec\.ts/, /[\\/]terminal\.spec\.ts/, /0-podman_delete_unused\.spec\.ts/],
             // not on tests, a failed master spec would skip the whole slave run
             dependencies: ['cluster-setup'],
             workers: 1,
             use: {
+              baseURL: SLAVE_URL,
               storageState: path.join(__dirname, '../.auth/session-slave.json'),
             },
           },

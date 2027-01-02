@@ -3,7 +3,7 @@ import path from 'path';
 // test files can't import each other, this is the same path auth.setup.ts writes
 const AUTH_FILE = path.join(__dirname, '../.auth/session.json');
 
-// session on the master that has the slave selected, the tests-slave project runs every spec with it
+// session on the slave itself, opened from the master, the tests-slave project runs every spec with it
 export const SLAVE_AUTH_FILE = path.join(__dirname, '../.auth/session-slave.json');
 
 const BASE_URL = process.env.BASE_URL;
@@ -62,21 +62,26 @@ setup('join slave to master', async ({ browser }) => {
 
   if (slave!.paused) {
     await page.goto('/server/cluster');
-    const row = page.locator('tr', { hasText: slave!.name }).first();
+    const row = page.locator(`[data-ms-row="${slave!.id}"]`);
+    await row.locator('.ms-menu summary').click();
     await row.getByRole('button', { name: 'Resume' }).click();
+    await expect(page.getByRole('alert')).toContainText(/resumed/i);
   }
 
-  // switching is kept in the session cookie, so this context's state opens every page on the slave
-  const status = await page.evaluate(async (id) => {
-    const r = await fetch('/_cluster/switch', {
+  // the slave opens on its own address with a login that works once
+  const link = await page.evaluate(async (id) => {
+    const r = await fetch('/_cluster/link', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-Cluster-Switch': '1' },
-      body: JSON.stringify({ to: id }),
+      body: JSON.stringify({ to: id, next: '/dashboard' }),
     });
-    return r.status;
+    return r.ok ? (await r.json()).url : '';
   }, slave!.id);
-  expect(status).toBe(204);
+  expect(link).toContain('/_cluster/open?');
+  await page.goto(link);
+  await page.waitForURL((u) => u.origin === new URL(SLAVE_URL!).origin);
+  await expect(page).toHaveURL(/dashboard|onboarding/);
   await ctx.storageState({ path: SLAVE_AUTH_FILE });
   await ctx.close();
 });
