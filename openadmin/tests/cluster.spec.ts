@@ -201,7 +201,8 @@ test('lists show rows of the slave with a server column', async ({ page }) => {
   await page.goto('/plans');
   await expect(page.getByRole('columnheader', { name: /Server/ })).toBeVisible();
   await expect(page.locator('tr[data-cluster-node]').first()).toBeAttached();
-  await expect(page.getByRole('heading', { level: 2 })).toContainText(/across \d+ servers/);
+  // and the ones of the master are still there
+  await expect(page.locator('tr.user-row:not([data-cluster-node])').first()).toBeAttached();
 });
 
 test('row counter under a list counts the rows of every server', async ({ page }) => {
@@ -304,6 +305,44 @@ test('sync brings the slave in line with the master', async ({ page }) => {
     await expect(page.locator(`[data-diff="${slave.id}"]`)).toHaveText('In sync', { timeout: 20_000 });
   }).toPass({ timeout: 120_000, intervals: [5_000] });
   await expect(page.getByText(/changed since last sync/)).toHaveCount(0);
+});
+
+test('sync makes a plan that is missing on the slave', async ({ page }) => {
+  test.setTimeout(240_000);
+  const name = 'sync_test_plan';
+  const id = await slaveId(page);
+  await gotoPastIntro(page, '/server/cluster');
+  const post = (path: string, form: Record<string, string>) => page.evaluate(async ([p, f]) => {
+    const token = document.querySelector<HTMLInputElement>('#ms-run input[name="csrf_token"]')!.value;
+    const r = await fetch(p as string, { method: 'POST', headers: { 'X-CSRFToken': token }, body: new URLSearchParams(f as Record<string, string>) });
+    return r.status;
+  }, [path, form] as const);
+  const diff = async () => (await (await page.request.get(`/server/cluster/diff?node=${id}&plans=1`)).json()).changes ?? [];
+
+  // without the choice from a settings page a change stays on the master
+  await page.context().clearCookies({ name: 'cluster_apply_all' });
+  expect(await post('/plans/new', {
+    name, description: 'small, cheap', email_limit: '0', max_email_quota: '1', max_email_quota_unit: 'G', max_hourly_email: '10', ftp_limit: '0', domains_limit: '1',
+    websites_limit: '1', disk_limit: '1', inodes_limit: '0', db_limit: '1', cpu: '1', ram: '1', bandwidth: '10', feature_set: 'default',
+  })).toBe(200);
+  try {
+    const missing = (await diff()).find((c: any) => c.key === `plan:${name}`);
+    expect(missing, 'the plan is only on the master').toBeTruthy();
+    expect(missing.old).toBe('');
+    expect(await post('/server/cluster/sync', { nodes: id, group_plans: '1' })).toBe(200);
+    expect((await diff()).filter((c: any) => c.key === `plan:${name}`)).toEqual([]);
+  } finally {
+    await page.context().addCookies([{ name: 'cluster_apply_all', value: '1', url: process.env.BASE_URL! }]);
+    await post(`/plan/delete/${name}`, {});
+    await page.context().clearCookies({ name: 'cluster_apply_all' });
+  }
+});
+
+test('security pages start with only this server', async ({ page }) => {
+  for (const path of ['/security/smtp-restrictions', '/security/bot-control']) {
+    await page.goto(path);
+    await expect(page.locator('.cluster-apply-open')).toHaveText(/Apply only on this server/);
+  }
 });
 
 test('Move account asks about a reseller only when the account has one', async ({ page }) => {
